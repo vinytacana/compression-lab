@@ -157,6 +157,8 @@ if(BUILD_TESTING)
     add_test(NAME bitstream COMMAND test_bitstream)
 
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME cli_files COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_cli_files.py $<TARGET_FILE:compression-lab>)
     add_test(NAME audit_reference_regressions COMMAND ${Python3_EXECUTABLE}
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_audit_regressions.py ${Python3_EXECUTABLE}
         $<TARGET_FILE:decoder_reference_driver> $<TARGET_FILE:huf1_reference_driver>
