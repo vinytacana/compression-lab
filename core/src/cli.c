@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "cli.h"
+#include "demo.h"
 #include "compression_lab/canonical_codes.h"
 #include "compression_lab/huf1.h"
 #include "compression_lab/huffman_decoder.h"
@@ -25,6 +26,7 @@ static int usage(FILE *out) {
                    "compression-lab %s\nUsage: compression-lab [--no-color] COMMAND [ARGS]\n"
                    "  compress INPUT OUTPUT\n  decompress INPUT OUTPUT\n  inspect INPUT\n  verify "
                    "INPUT\n"
+                   "  demo TEXT [--step] [--tree | --decode]\n  menu\n"
                    "  --help  --version\n",
                    clab_version_string()) < 0
                ? 5
@@ -275,8 +277,48 @@ int clab_cli_run(int argc, char *const argv[], FILE *out, FILE *err) {
     if ((!strcmp(cmd, "--help") || !strcmp(cmd, "-h")) && i == argc)
         return usage(out);
     if ((!strcmp(cmd, "--version") || !strcmp(cmd, "-V")) && i == argc)
-        return fprintf(out, "compression-lab %s\n", clab_version_string()) < 0 ? 5 : 0;
-    int iscompress = !strcmp(cmd, "compress"), isdecompress = !strcmp(cmd, "decompress");
+      return fprintf(out, "compression-lab %s\n", clab_version_string()) < 0
+                 ? 5
+                 : 0;
+    if (!strcmp(cmd, "menu")) {
+      if (i + 1 == argc && !strcmp(argv[i], "--help"))
+        return fprintf(out, "Uso: compression-lab menu\n") < 0 ? 5 : 0;
+      if (i != argc)
+        return error(err, 2, "Unknown or unsupported arguments.");
+      return clab_menu(stdin, out, err, process);
+    }
+    if (!strcmp(cmd, "demo")) {
+      if (i + 1 == argc && !strcmp(argv[i], "--help"))
+        return fprintf(out, "Uso: compression-lab demo [--] TEXTO [--step] "
+                            "[--tree | --decode]\n") < 0
+                   ? 5
+                   : 0;
+      if (i < argc && !strcmp(argv[i], "--"))
+        i++;
+      else if (i < argc && argv[i][0] == '-')
+        return error(err, 2, "Unknown or unsupported arguments.");
+      if (i >= argc)
+        return error(err, 2, "Missing demo input.");
+      const char *text = argv[i++];
+      int step = 0, mode = 0;
+      while (i < argc) {
+        if (!strcmp(argv[i], "--step") && !step)
+          step = 1;
+        else if (!strcmp(argv[i], "--tree") && !mode)
+          mode = 1;
+        else if (!strcmp(argv[i], "--decode") && !mode)
+          mode = 2;
+        else
+          return error(err, 2, "Unknown or unsupported arguments.");
+        i++;
+      }
+      size_t n = strlen(text);
+      if (n > 64)
+        return error(err, 4, "Educational input exceeds 64 bytes.");
+      return clab_demo((const uint8_t *)text, n, step, mode, out, stdin);
+    }
+    int iscompress = !strcmp(cmd, "compress"),
+        isdecompress = !strcmp(cmd, "decompress");
     int one = !strcmp(cmd, "inspect") || !strcmp(cmd, "verify");
     if ((iscompress || isdecompress || one) && i + 1 == argc && !strcmp(argv[i], "--help"))
         return fprintf(out, "Usage: compression-lab %s INPUT%s\n", cmd, one ? "" : " OUTPUT") < 0
