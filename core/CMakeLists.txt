@@ -84,6 +84,7 @@ add_library(compression_lab_core STATIC
     src/status.c
     src/histogram.c
     src/min_heap.c
+    src/huffman_tree.c
     src/version.c
 )
 add_library(compression_lab::core ALIAS compression_lab_core)
@@ -127,6 +128,11 @@ target_link_libraries(compression-lab
 include(CTest)
 
 if(BUILD_TESTING)
+    add_executable(test_huffman_tree tests/test_huffman_tree.c)
+    target_link_libraries(test_huffman_tree PRIVATE compression_lab::core compression_lab_build_options)
+    set_target_properties(test_huffman_tree PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    add_test(NAME huffman_tree COMMAND test_huffman_tree)
+
     add_executable(test_min_heap tests/test_min_heap.c)
     target_link_libraries(test_min_heap PRIVATE compression_lab::core compression_lab_build_options)
     set_target_properties(test_min_heap PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
