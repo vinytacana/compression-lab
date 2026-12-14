@@ -89,3 +89,87 @@ target_link_libraries(compression-lab
         compression_lab::core
         compression_lab_build_options
 )
+
+include(CTest)
+
+if(BUILD_TESTING)
+    add_executable(test_core_smoke
+        tests/test_core_smoke.c
+    )
+
+    set_target_properties(test_core_smoke PROPERTIES
+        C_STANDARD 17
+        C_STANDARD_REQUIRED ON
+        C_EXTENSIONS OFF
+    )
+
+    target_link_libraries(test_core_smoke
+        PRIVATE
+            compression_lab::core
+            compression_lab_build_options
+    )
+
+    add_test(
+        NAME core_smoke
+        COMMAND test_core_smoke
+    )
+
+    add_test(
+        NAME cli_version
+        COMMAND ${CMAKE_COMMAND}
+            -DTARGET_EXE=$<TARGET_FILE:compression-lab>
+            -DCLI_ARG=--version
+            -DEXPECTED_EXIT=0
+            "-DEXPECTED_STDOUT_REGEX=^compression-lab 0\\.1\\.0"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_cli_exit.cmake
+    )
+
+    add_test(
+        NAME cli_short_version
+        COMMAND ${CMAKE_COMMAND}
+            -DTARGET_EXE=$<TARGET_FILE:compression-lab>
+            -DCLI_ARG=-V
+            -DEXPECTED_EXIT=0
+            "-DEXPECTED_STDOUT_REGEX=^compression-lab 0\\.1\\.0"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_cli_exit.cmake
+    )
+
+    add_test(
+        NAME cli_help
+        COMMAND ${CMAKE_COMMAND}
+            -DTARGET_EXE=$<TARGET_FILE:compression-lab>
+            -DCLI_ARG=--help
+            -DEXPECTED_EXIT=0
+            "-DEXPECTED_STDOUT_REGEX=Usage:.*--version"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_cli_exit.cmake
+    )
+
+    add_test(
+        NAME cli_short_help
+        COMMAND ${CMAKE_COMMAND}
+            -DTARGET_EXE=$<TARGET_FILE:compression-lab>
+            -DCLI_ARG=-h
+            -DEXPECTED_EXIT=0
+            "-DEXPECTED_STDOUT_REGEX=Usage:.*--help"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_cli_exit.cmake
+    )
+
+    add_test(
+        NAME cli_no_args_usage
+        COMMAND ${CMAKE_COMMAND}
+            -DTARGET_EXE=$<TARGET_FILE:compression-lab>
+            -DEXPECTED_EXIT=2
+            "-DEXPECTED_STDERR_REGEX=No command or option provided\\."
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_cli_exit.cmake
+    )
+
+    add_test(
+        NAME cli_unknown_option_usage
+        COMMAND ${CMAKE_COMMAND}
+            -DTARGET_EXE=$<TARGET_FILE:compression-lab>
+            -DCLI_ARG=--unknown-flag
+            -DEXPECTED_EXIT=2
+            "-DEXPECTED_STDERR_REGEX=Unknown or unsupported arguments\\."
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_cli_exit.cmake
+    )
+endif()
