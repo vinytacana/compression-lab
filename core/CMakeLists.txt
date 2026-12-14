@@ -20,6 +20,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 option(COMPRESSION_LAB_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
+option(COMPRESSION_LAB_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 
 add_library(compression_lab_build_options INTERFACE)
 target_compile_features(compression_lab_build_options INTERFACE c_std_17)
@@ -46,6 +47,37 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
     endif()
 else()
     message(FATAL_ERROR "Unsupported C compiler '${CMAKE_C_COMPILER_ID}'. Expected GCC or Clang.")
+endif()
+
+if(COMPRESSION_LAB_ENABLE_SANITIZERS)
+    include(CMakePushCheckState)
+    include(CheckCSourceCompiles)
+
+    cmake_push_check_state(RESET)
+    set(CMAKE_REQUIRED_FLAGS "-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all")
+    set(CMAKE_REQUIRED_LINK_OPTIONS "-fsanitize=address,undefined")
+    check_c_source_compiles(
+        "int main(void) { return 0; }\n"
+        COMPRESSION_LAB_HAS_ASAN_UBSAN
+    )
+    cmake_pop_check_state()
+
+    if(NOT COMPRESSION_LAB_HAS_ASAN_UBSAN)
+        message(FATAL_ERROR
+            "COMPRESSION_LAB_ENABLE_SANITIZERS=ON requested, but compiling and linking "
+            "with -fsanitize=address,undefined failed for ${CMAKE_C_COMPILER_ID}. "
+            "Ensure the compiler sanitizer runtime libraries are installed."
+        )
+    endif()
+
+    target_compile_options(compression_lab_build_options INTERFACE
+        -fsanitize=address,undefined
+        -fno-omit-frame-pointer
+        -fno-sanitize-recover=all
+    )
+    target_link_options(compression_lab_build_options INTERFACE
+        -fsanitize=address,undefined
+    )
 endif()
 
 add_library(compression_lab_core STATIC
