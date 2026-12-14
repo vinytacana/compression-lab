@@ -89,6 +89,8 @@ add_library(compression_lab_core STATIC
     src/canonical_codes.c
     src/bitstream.c
     src/huf1.c
+    src/crc32.c
+    src/huffman_encoder.c
     src/version.c
 )
 add_library(compression_lab::core ALIAS compression_lab_core)
@@ -132,6 +134,14 @@ target_link_libraries(compression-lab
 include(CTest)
 
 if(BUILD_TESTING)
+    add_executable(test_crc32 tests/test_crc32.c)
+    target_link_libraries(test_crc32 PRIVATE compression_lab::core compression_lab_build_options)
+    add_test(NAME crc32 COMMAND test_crc32)
+    add_executable(test_huffman_encoder tests/test_huffman_encoder.c)
+    target_link_libraries(test_huffman_encoder PRIVATE compression_lab::core compression_lab_build_options)
+    add_test(NAME huffman_encoder COMMAND test_huffman_encoder)
+    add_executable(huffman_encoder_reference_driver tests/huffman_encoder_reference_driver.c)
+    target_link_libraries(huffman_encoder_reference_driver PRIVATE compression_lab::core compression_lab_build_options)
     add_executable(test_huf1 tests/test_huf1.c)
     target_link_libraries(test_huf1 PRIVATE compression_lab::core compression_lab_build_options)
     add_test(NAME huf1 COMMAND test_huf1)
@@ -141,6 +151,8 @@ if(BUILD_TESTING)
     add_test(NAME bitstream COMMAND test_bitstream)
 
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME huffman_encoder_reference COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_huffman_encoder_reference.py $<TARGET_FILE:huffman_encoder_reference_driver>)
     add_executable(huf1_reference_driver tests/huf1_reference_driver.c)
     target_link_libraries(huf1_reference_driver PRIVATE compression_lab::core compression_lab_build_options)
     add_test(NAME huf1_reference COMMAND ${Python3_EXECUTABLE}
