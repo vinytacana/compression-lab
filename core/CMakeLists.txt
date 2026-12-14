@@ -130,6 +130,14 @@ target_link_libraries(compression-lab
 include(CTest)
 
 if(BUILD_TESTING)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_executable(canonical_reference_driver tests/canonical_reference_driver.c)
+    target_link_libraries(canonical_reference_driver PRIVATE compression_lab::core compression_lab_build_options)
+    set_target_properties(canonical_reference_driver PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    add_test(NAME canonical_reference
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_canonical_reference.py
+                $<TARGET_FILE:canonical_reference_driver>)
+
     add_executable(test_canonical_codes tests/test_canonical_codes.c)
     target_link_libraries(test_canonical_codes PRIVATE compression_lab::core compression_lab_build_options)
     set_target_properties(test_canonical_codes PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
