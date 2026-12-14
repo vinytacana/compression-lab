@@ -315,7 +315,8 @@ int clab_cli_run(int argc, char *const argv[], FILE *out, FILE *err) {
       size_t n = strlen(text);
       if (n > 64)
         return error(err, 4, "Educational input exceeds 64 bytes.");
-      return clab_demo((const uint8_t *)text, n, step, mode, out, stdin);
+      int result = clab_demo((const uint8_t *)text, n, step, mode, out, stdin);
+      return (result == 6 || result == 7) ? 0 : result;
     }
     int iscompress = !strcmp(cmd, "compress"),
         isdecompress = !strcmp(cmd, "decompress");

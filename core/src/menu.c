@@ -6,16 +6,23 @@ static int line(FILE *in, char *buf, size_t cap) {
   int c, bad = 0, pending_cr = 0;
   while ((c = fgetc(in)) != EOF && c != '\n') {
     if (pending_cr) {
-      if (n + 1 >= cap) bad = 1;
-      else if (!bad) buf[n++] = '\r';
+      if (n + 1 >= cap)
+        bad = 1;
+      else if (!bad)
+        buf[n++] = '\r';
       pending_cr = 0;
     }
-    if (c == '\r') pending_cr = 1;
-    else if (c == 0 || n + 1 >= cap) bad = 1;
-    else if (!bad) buf[n++] = (char)c;
+    if (c == '\r')
+      pending_cr = 1;
+    else if (c == 0 || n + 1 >= cap)
+      bad = 1;
+    else if (!bad)
+      buf[n++] = (char)c;
   }
-  if (c == EOF) return ferror(in) ? -2 : 0;
-  if (bad) return -1;
+  if (c == EOF)
+    return ferror(in) ? -2 : 0;
+  if (bad)
+    return -1;
   buf[n] = '\0';
   return 1;
 }
@@ -101,6 +108,10 @@ int clab_menu(FILE *in, FILE *out, FILE *err, clab_process_fn process) {
         continue;
       }
     }
+    if (rc == 6)
+      return first;
+    if (rc == 7)
+      continue;
     if (rc && !first)
       first = rc;
     if (ferror(out) || ferror(err))
