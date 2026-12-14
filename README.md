@@ -20,6 +20,12 @@ The C17 library/CLI build system, CTest smoke suite, and GitHub Actions workflow
 | React / TypeScript / D3.js educational UI | **Planned** | Not yet implemented |
 | Benchmarks and real-world format inspection | **Planned** | Not yet implemented |
 
+## Terminal MVP
+
+The immediate goal is a terminal-based educational compression laboratory. The native Huffman codec is implemented. Planned work adds safe file commands (`compress`, `decompress`, `inspect`, and `verify`), bounded execution traces, ASCII visualizations and a simple interactive menu. The planned interface will support noninteractive use and a no-color option.
+
+The web interface and backend, Docker deployment, additional algorithms, file format inspection, and advanced benchmarking remain future work.
+
 ## Educational Purpose
 
 **Compression Lab** is an academic and portfolio project built to study, implement, and evaluate lossless compression algorithms transparently. Rather than trying to outperform mature industrial libraries, the project makes internal data structures, greedy decisions, bit-level encoding, and container overhead directly inspectable while keeping theoretical models clearly separated from measured file outputs.

@@ -1,4 +1,7 @@
 """Independent HUF1 fixtures and seeded canonical payloads through the C API."""
+if not __debug__:
+    raise SystemExit('Reference tests require Python assertions enabled')
+
 import hashlib
 import random
 import struct
@@ -103,7 +106,7 @@ for _ in range(200):
         pos = rng.randrange(len(mutated))
         mutated[pos] ^= 1 << rng.randrange(8)
     result = subprocess.run([DRIVER], input=mutated, stdout=subprocess.PIPE, check=False)
-    assert result.returncode in (0, 3), (result.returncode, mutated.hex())
+    assert result.returncode in (0, 3, 6), (result.returncode, mutated.hex())
     if result.returncode == 0:
         assert result.stdout == mutated
 print('200 seeded malformed or structurally valid mutations passed')

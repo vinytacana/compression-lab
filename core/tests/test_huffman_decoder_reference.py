@@ -1,4 +1,7 @@
 """Independent HUF1 construction and decoding for the production C codec."""
+if not __debug__:
+    raise SystemExit('Reference tests require Python assertions enabled')
+
 import random
 import struct
 import subprocess

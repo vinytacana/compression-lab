@@ -157,11 +157,27 @@ if(BUILD_TESTING)
     add_test(NAME bitstream COMMAND test_bitstream)
 
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME audit_reference_regressions COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_audit_regressions.py ${Python3_EXECUTABLE}
+        $<TARGET_FILE:decoder_reference_driver> $<TARGET_FILE:huf1_reference_driver>
+        $<TARGET_FILE:huffman_encoder_reference_driver> ${CMAKE_CURRENT_SOURCE_DIR}/tests)
     add_test(NAME huffman_decoder_reference COMMAND ${Python3_EXECUTABLE}
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_huffman_decoder_reference.py $<TARGET_FILE:decoder_reference_driver>)
     add_test(NAME huffman_encoder_reference COMMAND ${Python3_EXECUTABLE}
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_huffman_encoder_reference.py $<TARGET_FILE:huffman_encoder_reference_driver>)
     add_executable(huf1_reference_driver tests/huf1_reference_driver.c)
+    set_target_properties(test_huffman_decoder decoder_reference_driver test_crc32
+        test_huffman_encoder huffman_encoder_reference_driver test_huf1
+        huf1_reference_driver PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    foreach(native_test_target IN ITEMS test_huffman_decoder decoder_reference_driver test_crc32
+            test_huffman_encoder huffman_encoder_reference_driver test_huf1 huf1_reference_driver)
+        get_target_property(test_standard ${native_test_target} C_STANDARD)
+        get_target_property(test_required ${native_test_target} C_STANDARD_REQUIRED)
+        get_target_property(test_extensions ${native_test_target} C_EXTENSIONS)
+        if(NOT test_standard STREQUAL "17" OR NOT test_required OR test_extensions)
+            message(FATAL_ERROR "${native_test_target} must use strict C17")
+        endif()
+    endforeach()
     target_link_libraries(huf1_reference_driver PRIVATE compression_lab::core compression_lab_build_options)
     add_test(NAME huf1_reference COMMAND ${Python3_EXECUTABLE}
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_huf1_reference.py $<TARGET_FILE:huf1_reference_driver>)
