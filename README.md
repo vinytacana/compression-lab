@@ -22,7 +22,7 @@ The C17 library/CLI build system, CTest smoke suite, and GitHub Actions workflow
 
 ## Terminal MVP
 
-The immediate goal is a terminal-based educational compression laboratory. The native Huffman codec is implemented. Planned work adds safe file commands (`compress`, `decompress`, `inspect`, and `verify`), bounded execution traces, ASCII visualizations and a simple interactive menu. The planned interface will support noninteractive use and a no-color option.
+The immediate goal is a terminal-based educational compression laboratory. The native Huffman codec is implemented. The file commands (`compress`, `decompress`, `inspect`, and `verify`) are implemented. Planned work adds bounded execution traces, ASCII visualizations and a simple interactive menu. The planned interface will support noninteractive use and a no-color option.
 
 The web interface and backend, Docker deployment, additional algorithms, file format inspection, and advanced benchmarking remain future work.
 
