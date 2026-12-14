@@ -3,6 +3,14 @@
 #include <string.h>
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "line %d: %s\n", __LINE__, #x); return 1; } } while (0)
 
+static int same_codes(const clab_canonical_code_t *a, const clab_canonical_code_t *b)
+{
+    for (size_t i = 0; i < 256; ++i) {
+        if (a[i].length != b[i].length || memcmp(a[i].bytes, b[i].bytes, 32) != 0) return 0;
+    }
+    return 1;
+}
+
 int main(void)
 {
     uint8_t lengths[256] = {0};
@@ -34,9 +42,54 @@ int main(void)
     memcpy(saved,codes,sizeof(codes));
     memset(lengths,0,sizeof(lengths)); lengths[0]=2;
     CHECK(clab_canonical_codes(lengths,codes)==CLAB_STATUS_MALFORMED_INPUT);
-    CHECK(memcmp(saved,codes,sizeof(codes))==0);
+    CHECK(same_codes(saved, codes));
     lengths[0]=1; CHECK(clab_canonical_codes(lengths,codes)==CLAB_STATUS_OK && codes[0].bytes[0]==0);
     lengths[1]=1; lengths[2]=1;
     CHECK(clab_canonical_codes(lengths,codes)==CLAB_STATUS_MALFORMED_INPUT);
+
+    /* Long incomplete and oversubscribed distributions retain the output. */
+    memset(lengths, 0, sizeof(lengths));
+    lengths[0] = 1; lengths[1] = 255;
+    memcpy(saved, codes, sizeof(codes));
+    CHECK(clab_canonical_codes(lengths, codes) == CLAB_STATUS_MALFORMED_INPUT);
+    CHECK(same_codes(saved, codes));
+    for (size_t i = 0; i < 254; ++i) lengths[i] = (uint8_t)(i + 1);
+    lengths[254] = 255; lengths[255] = 255;
+    lengths[254] = 254;
+    CHECK(clab_canonical_codes(lengths, codes) == CLAB_STATUS_MALFORMED_INPUT);
+    CHECK(same_codes(saved, codes));
+
+    /* Split leaves to create deterministic complete tables, then verify prefix
+       freedom, ordering and normalized unused bits independently. */
+    uint32_t seed = 24681357;
+    for (size_t trial = 0; trial < 150; ++trial) {
+        memset(lengths, 0, sizeof(lengths));
+        lengths[0] = 1; lengths[1] = 1;
+        size_t count = 2 + trial % 100;
+        for (size_t i = 2; i < count; ++i) {
+            seed = seed * 1664525U + 1013904223U;
+            size_t chosen = seed % i;
+            ++lengths[chosen];
+            lengths[i] = lengths[chosen];
+        }
+        CHECK(clab_canonical_codes(lengths, codes) == CLAB_STATUS_OK);
+        for (size_t i = 0; i < 256; ++i) {
+            CHECK(codes[i].length == lengths[i]);
+            for (unsigned bit = lengths[i]; bit < 256; ++bit)
+                CHECK(((codes[i].bytes[bit / 8] >> (7 - bit % 8)) & 1U) == 0);
+            if (lengths[i] == 0) continue;
+            for (size_t j = 0; j < 256; ++j) {
+                if (i == j || lengths[j] == 0) continue;
+                unsigned shorter = lengths[i] < lengths[j] ? lengths[i] : lengths[j];
+                unsigned k = 0;
+                while (k < shorter &&
+                       ((codes[i].bytes[k / 8] ^ codes[j].bytes[k / 8]) &
+                        (1U << (7 - k % 8))) == 0) ++k;
+                CHECK(k < shorter);
+                if (lengths[i] < lengths[j] || (lengths[i] == lengths[j] && i < j))
+                    CHECK(memcmp(codes[i].bytes, codes[j].bytes, 32) < 0);
+            }
+        }
+    }
     return 0;
 }
