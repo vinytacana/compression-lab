@@ -36,8 +36,8 @@ int main(void)
     for (size_t i=0;i<255;++i) {
         unsigned len=lengths[i];
         for (unsigned j=0;j<len;++j)
-            CHECK(((codes[i].bytes[j/8] >> (7-j%8)) & 1U) == (j+1<len ? 1U : 0U));
-        for (unsigned j=len;j<256;++j) CHECK(((codes[i].bytes[j/8] >> (7-j%8)) & 1U)==0);
+            CHECK((((unsigned)codes[i].bytes[j/8] >> (7U-j%8U)) & 1U) == (j+1<len ? 1U : 0U));
+        for (unsigned j=len;j<256;++j) CHECK((((unsigned)codes[i].bytes[j/8] >> (7U-j%8U)) & 1U)==0);
     }
     memcpy(saved,codes,sizeof(codes));
     memset(lengths,0,sizeof(lengths)); lengths[0]=2;
@@ -76,7 +76,7 @@ int main(void)
         for (size_t i = 0; i < 256; ++i) {
             CHECK(codes[i].length == lengths[i]);
             for (unsigned bit = lengths[i]; bit < 256; ++bit)
-                CHECK(((codes[i].bytes[bit / 8] >> (7 - bit % 8)) & 1U) == 0);
+                CHECK((((unsigned)codes[i].bytes[bit / 8] >> (7U - bit % 8U)) & 1U) == 0);
             if (lengths[i] == 0) continue;
             for (size_t j = 0; j < 256; ++j) {
                 if (i == j || lengths[j] == 0) continue;
