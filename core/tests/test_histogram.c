@@ -17,7 +17,8 @@ static int invariant(const clab_histogram_t *h)
 
 int main(void)
 {
-    clab_histogram_t h, before, single_pass;
+    clab_histogram_t h, single_pass;
+    unsigned char before[sizeof(h)];
     uint8_t bytes[4096];
     uint32_t seed = 1234567;
     uint64_t expected[256] = {0};
@@ -73,19 +74,19 @@ int main(void)
     CHECK(clab_histogram_update(&h, bytes, 2) == CLAB_STATUS_OK);
     CHECK(h.total == UINT64_MAX && h.frequencies[7] == UINT64_MAX - 1);
     CHECK(h.frequencies[8] == 1 && h.distinct == 2 && invariant(&h));
-    before = h;
+    memcpy(before, &h, sizeof(h));
     CHECK(clab_histogram_update(&h, bytes, 1) == CLAB_STATUS_RESOURCE_LIMIT);
-    CHECK(memcmp(&h, &before, sizeof(h)) == 0);
+    CHECK(memcmp(&h, before, sizeof(h)) == 0);
     CHECK(clab_histogram_reset(&h) == CLAB_STATUS_OK);
     h.frequencies[7] = UINT64_MAX; h.total = UINT64_MAX; h.distinct = 1;
-    before = h; bytes[0] = 7;
+    memcpy(before, &h, sizeof(h)); bytes[0] = 7;
     CHECK(clab_histogram_update(&h, bytes, 1) == CLAB_STATUS_RESOURCE_LIMIT);
-    CHECK(memcmp(&h, &before, sizeof(h)) == 0);
+    CHECK(memcmp(&h, before, sizeof(h)) == 0);
     /* Synthetic inconsistent state exercises the defensive per-symbol overflow check.
        A valid histogram reaches the total limit before a counter can overflow. */
-    h.total = 0; before = h;
+    h.total = 0; memcpy(before, &h, sizeof(h));
     CHECK(clab_histogram_update(&h, bytes, 1) == CLAB_STATUS_RESOURCE_LIMIT);
-    CHECK(memcmp(&h, &before, sizeof(h)) == 0);
+    CHECK(memcmp(&h, before, sizeof(h)) == 0);
     CHECK(clab_histogram_reset(&h) == CLAB_STATUS_OK && invariant(&h));
     return 0;
 }

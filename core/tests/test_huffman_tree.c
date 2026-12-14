@@ -59,7 +59,8 @@ static uint64_t cost(const clab_huffman_tree_t *tree)
 int main(void)
 {
     clab_histogram_t h;
-    clab_huffman_tree_t t, before, repeat;
+    clab_huffman_tree_t t, repeat;
+    unsigned char before[sizeof(t)];
     uint32_t seed = 87654321;
     CHECK(clab_histogram_init(&h) == CLAB_STATUS_OK);
     CHECK(clab_huffman_tree_build(NULL, &t) == CLAB_STATUS_INVALID_ARGUMENT);
@@ -85,17 +86,17 @@ int main(void)
     for (size_t i = 0; i < t.node_count; ++i)
         CHECK(t.nodes[i].left == repeat.nodes[i].left && t.nodes[i].right == repeat.nodes[i].right);
     CHECK(t.nodes[256].left == 0 && t.nodes[256].right == 1);
-    before = t;
+    memcpy(before, &t, sizeof(t));
     h.total = 255;
     CHECK(clab_huffman_tree_build(&h, &t) == CLAB_STATUS_INVALID_ARGUMENT);
-    CHECK(memcmp(&t, &before, sizeof(t)) == 0);
+    CHECK(memcmp(&t, before, sizeof(t)) == 0);
     h.total = 256; h.distinct = 255;
     CHECK(clab_huffman_tree_build(&h, &t) == CLAB_STATUS_INVALID_ARGUMENT);
-    CHECK(memcmp(&t, &before, sizeof(t)) == 0);
+    CHECK(memcmp(&t, before, sizeof(t)) == 0);
     CHECK(clab_histogram_reset(&h) == CLAB_STATUS_OK);
     h.frequencies[0] = UINT64_MAX; h.frequencies[1] = 1; h.total = UINT64_MAX; h.distinct = 2;
     CHECK(clab_huffman_tree_build(&h, &t) == CLAB_STATUS_INVALID_ARGUMENT);
-    CHECK(memcmp(&t, &before, sizeof(t)) == 0);
+    CHECK(memcmp(&t, before, sizeof(t)) == 0);
     h.frequencies[0] = UINT64_MAX - 2; h.frequencies[1] = 1; h.frequencies[2] = 1; h.distinct = 3;
     CHECK(clab_huffman_tree_build(&h, &t) == CLAB_STATUS_OK && verify(&h, &t));
     for (size_t trial = 0; trial < 100; ++trial) {

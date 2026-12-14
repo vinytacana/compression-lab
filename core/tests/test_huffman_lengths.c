@@ -77,6 +77,20 @@ int main(void)
     bad = tree; bad.nodes[1].min_symbol = bad.nodes[0].min_symbol; CHECK(rejected(&bad));
     bad = tree; bad.nodes[bad.root].left = 0; CHECK(rejected(&bad));
 
+    /* A valid three-node tree has two additional unreachable leaves. */
+    memset(&bad, 0, sizeof(bad));
+    bad.node_count = 5;
+    bad.merge_count = 1;
+    bad.root = 0;
+    for (size_t i = 0; i < 5; ++i) {
+        bad.nodes[i].left = CLAB_HUFFMAN_INVALID_NODE;
+        bad.nodes[i].right = CLAB_HUFFMAN_INVALID_NODE;
+        bad.nodes[i].min_symbol = (uint8_t)i;
+    }
+    bad.nodes[0].left = 1;
+    bad.nodes[0].right = 2;
+    CHECK(rejected(&bad));
+
     /* A full comb has 511 nodes and depth 255; weights are intentionally unused. */
     memset(&tree, 0, sizeof(tree));
     tree.node_count = 511; tree.merge_count = 255; tree.root = 0;

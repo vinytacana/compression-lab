@@ -4,7 +4,7 @@
 
 ## Current Status
 
-**Stage:** Native C17 build infrastructure, CLI scaffold, and CI active; compression algorithms are not yet implemented.
+**Stage:** Native C17 build infrastructure, CLI scaffold, CI, and foundational Huffman modules are implemented.
 
 The C17 library/CLI build system, CTest smoke suite, and GitHub Actions workflow are in place. No compression codecs, `HUF1`/`RHF1` format parsers, HTTP backend endpoints, web UI components, or measured benchmarks exist yet.
 
@@ -12,7 +12,8 @@ The C17 library/CLI build system, CTest smoke suite, and GitHub Actions workflow
 |---|---|---|
 | Repository foundation (`README.md`, `CONTRIBUTING.md`, `.editorconfig`, `.gitignore`, PR template) | **Implemented** | Conventions, contribution workflow, and artifact exclusions |
 | Native C17 build, CLI scaffold, CTest smoke suite, and CI | **Implemented** | Core version/status API, `--help`/`--version` CLI, GCC/Clang/sanitizer builds |
-| Compression algorithms (`Huffman`, `RLE`, `LZ77`, `HUF1`/`RHF1`, trace) | **Planned** | Not yet implemented |
+| Native Huffman foundations | **Implemented** | [Byte histogram](core/include/compression_lab/histogram.h), [deterministic min-heap](core/include/compression_lab/min_heap.h), [tree construction](core/include/compression_lab/huffman_tree.h), [code lengths](core/include/compression_lab/huffman_lengths.h), and [canonical codes](core/include/compression_lab/canonical_codes.h) |
+| Compression and decompression codecs, bitstream, formats, and trace | **Planned** | Not yet implemented |
 | Python / FastAPI backend service | **Planned** | Not yet implemented |
 | React / TypeScript / D3.js educational UI | **Planned** | Not yet implemented |
 | Benchmarks and real-world format inspection | **Planned** | Not yet implemented |
@@ -127,9 +128,9 @@ Continuous integration in [.github/workflows/native-ci.yml](.github/workflows/na
 
 ## Roadmap Overview
 
-The CMake/CTest native build and CI foundation is implemented; all codec, backend, and frontend modules below remain **planned** and will be introduced incrementally across focused feature branches:
+The native build, CI, histogram, min-heap, Huffman tree, code lengths, and canonical codes are implemented. Remaining codec, backend, and frontend work will be introduced incrementally:
 
-1. **Core & Huffman Lab (P0):** CMake/CTest build and native CI (**implemented**), followed by byte histogram, deterministic min-heap, Huffman tree and code lengths, canonical codes, bit I/O, `HUF1` container format, encoder/decoder, CRC32 and CLI, deterministic trace, FastAPI foundation and native adapter, and React/D3.js interactive visualization.
+1. **Core & Huffman Lab (P0):** CMake/CTest build, native CI, byte histogram, deterministic min-heap, Huffman tree, code lengths, and canonical codes (**implemented**), followed by bit I/O, `HUF1` container format, encoder/decoder, CRC32 and CLI, deterministic trace, FastAPI foundation and native adapter, and React/D3.js interactive visualization.
 2. **Additional Algorithms & Benchmarks (P1):** RLE codec and visualization, `RHF1` hybrid codec, educational LZ77 and sliding-window visualization, reproducible benchmark runner, and dashboard with CSV/JSON export.
 3. **Real-World Formats & Hardening (P2):** ZIP/DEFLATE block inspection, PNG filter and IDAT analysis, JPEG baseline stage demonstrations and quality comparisons, reference modern codec comparisons (DEFLATE/zlib, Brotli, Zstandard, LZMA), end-to-end integration/security hardening, and academic documentation.
 
