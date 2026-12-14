@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.22)
 
 project(
     compression_lab
-    VERSION 0.1.0
+    VERSION 1.0.0
     DESCRIPTION "Educational compression laboratory native C17 core"
     LANGUAGES C
 )
@@ -244,7 +244,7 @@ if(BUILD_TESTING)
             -DTARGET_EXE=$<TARGET_FILE:compression-lab>
             -DCLI_ARG=--version
             -DEXPECTED_EXIT=0
-            "-DEXPECTED_STDOUT_REGEX=^compression-lab 0\\.1\\.0"
+            "-DEXPECTED_STDOUT_REGEX=^compression-lab 1\\.0\\.0"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_cli_exit.cmake
     )
 
@@ -254,7 +254,7 @@ if(BUILD_TESTING)
             -DTARGET_EXE=$<TARGET_FILE:compression-lab>
             -DCLI_ARG=-V
             -DEXPECTED_EXIT=0
-            "-DEXPECTED_STDOUT_REGEX=^compression-lab 0\\.1\\.0"
+            "-DEXPECTED_STDOUT_REGEX=^compression-lab 1\\.0\\.0"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_cli_exit.cmake
     )
 
