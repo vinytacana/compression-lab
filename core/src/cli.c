@@ -98,8 +98,16 @@ static int publish(const char *path, const uint8_t *data, size_t n) {
         free(tmp);
         return 5;
     }
-    int dirfd = open(tmp, O_RDONLY);
+    int dirfd = open(tmp, O_RDONLY | O_NOFOLLOW);
     if (dirfd < 0) {
+        (void)rmdir(tmp);
+        free(tmp);
+        return 5;
+    }
+    struct stat temporary_stat;
+    if (fstat(dirfd, &temporary_stat) != 0 || !S_ISDIR(temporary_stat.st_mode) ||
+        temporary_stat.st_uid != geteuid() || (temporary_stat.st_mode & 077u) != 0) {
+        (void)close(dirfd);
         (void)rmdir(tmp);
         free(tmp);
         return 5;
