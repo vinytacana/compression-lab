@@ -107,3 +107,27 @@ for _ in range(200):
     if result.returncode == 0:
         assert result.stdout == mutated
 print('200 seeded malformed or structurally valid mutations passed')
+
+# Explicit edge cases cover special containers and deep invalid tables.
+empty = container(b'', {})
+single = container(b'A' * 9, {65: 1})
+for offset in (6, 14, 24):
+    damaged = bytearray(empty)
+    damaged[offset] = 1
+    run(damaged, False)
+for offset, value in ((14, 8), (29, 2), (30, 128)):
+    damaged = bytearray(single)
+    damaged[offset] = value
+    run(damaged, False)
+for bit in range(7):
+    damaged = bytearray(single)
+    damaged[-1] |= 1 << bit
+    run(damaged, False)
+for lengths_bad in ({0: 1, 1: 1, 2: 1}, {0: 2, 1: 2},
+                    {0: 1, 1: 2, 2: 3, 3: 3, 4: 3}):
+    pairs = bytes(x for pair in sorted(lengths_bad.items()) for x in pair)
+    member = struct.pack('<4sBBQQHI', b'HUF1', 0, 0, 10, 20,
+                         len(lengths_bad), 0) + pairs + b'\0\0\0'
+    run(member, False)
+run(base + base, False)
+print('empty, singleton, padding, codebook and trailing member cases passed')
