@@ -75,7 +75,7 @@ React / TypeScript / Vite + D3.js UI (planned)
 
 ## Building and Testing the Native Core
 
-**Prerequisites:** CMake (`>= 3.22`), a C17 compiler (`GCC` or `Clang`), and a build tool such as GNU Make or Ninja. Out-of-source builds are required; configuring inside `core/` is rejected.
+**Prerequisites:** CMake (`>= 3.22`), a C17 compiler (`GCC` or `Clang`), a build tool such as GNU Make or Ninja, and Python 3 for the CTest reference tests. Python is a test-only dependency. Out-of-source builds are required; configuring inside `core/` is rejected.
 
 ### Debug and Release Builds
 
