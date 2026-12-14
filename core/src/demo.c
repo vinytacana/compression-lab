@@ -159,7 +159,8 @@ static int pause_step(int step, FILE *out, FILE *in, output_limit_t *limit) {
   if (!step)
     return 0;
   for (;;) {
-    if (fprintf(out, "[Enter continua, q cancela] ") < 0 || fflush(out) == EOF)
+    if (fprintf(out, "[Enter continua, q cancela] ") < 0 ||
+        fflush(out) == EOF || fflush(limit->target) == EOF)
       return 5;
     if (limit->stopped)
       return 2;
@@ -461,10 +462,13 @@ int clab_demo(const uint8_t *input, size_t n, int step, int mode, FILE *out,
   for (size_t i = 0; i < 256; i++)
     if (lesson.lengths[i]) {
       symbol(out, (uint8_t)i);
-      fprintf(out, " 0x%02X %u bits: ", (unsigned)i, lesson.lengths[i]);
+      fprintf(out, " 0x%02X %u %s: ", (unsigned)i, lesson.lengths[i],
+              lesson.lengths[i] == 1 ? "bit" : "bits");
       bits(out, lesson.codes[i].bytes, 0, lesson.lengths[i]);
-      fprintf(out, " (peso: %" PRIu64 " bits)",
-              lesson.histogram.frequencies[i] * (uint64_t)lesson.lengths[i]);
+      uint64_t contribution =
+          lesson.histogram.frequencies[i] * (uint64_t)lesson.lengths[i];
+      fprintf(out, " (peso: %" PRIu64 " %s)", contribution,
+              contribution == 1 ? "bit" : "bits");
       fputc('\n', out);
       if (++code_rows % 12 == 0) {
         int rc = pause_step(step, out, in, &limit);
@@ -534,8 +538,9 @@ int clab_demo(const uint8_t *input, size_t n, int step, int mode, FILE *out,
   for (size_t i = 0; i < view.layout.payload_bytes; i++)
     fprintf(out, "%02X%s", view.payload[i],
             i + 1 < view.layout.payload_bytes ? " " : "");
-  fprintf(out, "\nPadding: %u bits zero [",
-          (unsigned)((8u - view.metadata.payload_bits % 8u) % 8u));
+  unsigned padding = (unsigned)((8u - view.metadata.payload_bits % 8u) % 8u);
+  fprintf(out, "\nPadding: %u %s zero [", padding,
+          padding == 1 ? "bit" : "bits");
   for (size_t i = (size_t)view.metadata.payload_bits;
        i < view.layout.payload_bytes * 8; i++)
     fputc('0', out);

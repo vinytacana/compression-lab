@@ -50,7 +50,7 @@ text = golden.stdout.decode('utf-8')
 positions = [text.index(x) for x in ['> Mínimos #2 (1) + #3 (1)', '> Mínimos #1 (2) + #5 (2)', '> Mínimos #4 (2) + #6 (4)', '> Mínimos #0 (5) + #7 (6)']]
 check(positions == sorted(positions), 'merge order')
 aab = run(['demo', 'AAB']).stdout.decode('utf-8')
-check('#2 peso=3 -> 0:#1 1:#0' in aab and 'A 0x41 1 bits: 0' in aab, 'distinct trees')
+check('#2 peso=3 -> 0:#1 1:#0' in aab and 'A 0x41 1 bit: 0' in aab, 'distinct trees')
 check('N/A' in run(['demo', '']).stdout.decode('utf-8'), 'empty ratio')
 check('profundidade estrutural zero' in run(['demo', 'X']).stdout.decode('utf-8'), 'singleton')
 check(b'\\xC3\\xA9' in run(['demo', 'é']).stdout, 'utf8 escaped')
@@ -161,3 +161,34 @@ for ending in (b'\n', b'\r\n'):
 for width in (40, 80):
     lines = pty_width(width, ['demo', maximum])
     check(len(lines) <= 1024 and any('CRC32' in line for line in lines), 'maximum narrow output')
+
+check(b'Padding: 1 bit zero [0]' in golden.stdout, 'singular padding')
+
+# Prompt must be visible before the first input is sent to an interactive PTY.
+master, slave = pty.openpty()
+proc = subprocess.Popen([exe, 'demo', 'AAB', '--step'], stdin=slave,
+                        stdout=slave, stderr=subprocess.PIPE)
+os.close(slave)
+try:
+    captured = bytearray()
+    deadline = time.monotonic() + 10
+    while b'[Enter continua' not in captured:
+        remaining = deadline - time.monotonic()
+        check(remaining > 0 and select.select([master], [], [], remaining)[0], 'prompt timeout')
+        captured.extend(os.read(master, 4096))
+        check(len(captured) < 100000, 'prompt output bound')
+    os.write(master, b'q\n')
+    while proc.poll() is None:
+        remaining = deadline - time.monotonic()
+        check(remaining > 0, 'cancel timeout')
+        if select.select([master], [], [], min(remaining, 0.1))[0]:
+            try:
+                captured.extend(os.read(master, 4096))
+            except OSError:
+                break
+    check(proc.wait(timeout=2) == 0, 'interactive cancel exit')
+finally:
+    if proc.poll() is None:
+        proc.kill()
+        proc.wait()
+    os.close(master)
