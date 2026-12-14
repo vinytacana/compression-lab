@@ -31,8 +31,7 @@ static int usage(FILE *out) {
                : 0;
 }
 static int error(FILE *err, int status, const char *message) {
-    if (fprintf(err, "%s\n", message) < 0)
-        return 5;
+    (void)fprintf(err, "%s\n", message);
     return status;
 }
 /* A regular file is copied into a bounded snapshot before processing. */
@@ -162,11 +161,11 @@ static int inspect(FILE *out, const uint8_t *data, size_t n) {
         return 5;
     if (fprintf(out,
                 "Format: HUF1\nFlags: 0\nOriginal bytes: %" PRIu64
-                "\nContainer bytes: %zu\nHeader bytes: %zu\nSymbol table bytes: %u\nPayload bytes: "
+                "\nContainer bytes: %zu\nFixed header bytes: %u\nSymbol table bytes: %u\nTotal metadata bytes: %zu\nPayload bytes: "
                 "%zu\nPayload bits: %" PRIu64 "\nPadding bits: %u\nDeclared CRC32: %08" PRIX32
                 "\nStructural validation only; decoded-data CRC not verified.\nCanonical codes:\n",
-                view.metadata.original_size, n, view.layout.header_bytes,
-                (unsigned)view.layout.symbol_count * 2u, view.layout.payload_bytes,
+                view.metadata.original_size, n, CLAB_HUF1_FIXED_HEADER_SIZE,
+                (unsigned)view.layout.symbol_count * 2u, view.layout.header_bytes, view.layout.payload_bytes,
                 view.metadata.payload_bits, (unsigned)((8u - view.metadata.payload_bits % 8u) % 8u),
                 view.metadata.crc32) < 0)
         return 5;
