@@ -4,6 +4,7 @@
 int main(void) {
     uint8_t in[4096], out[10000], work[8192];
     size_t n = fread(in, 1, sizeof in, stdin), written = 0, size = 0, need = 0;
+    if (ferror(stdin) || fgetc(stdin) != EOF || ferror(stdin)) return 8;
     if (clab_huffman_encode_measure(in, n, 4096, sizeof out, &size, &need) != CLAB_STATUS_OK ||
         need > sizeof work)
         return 1;
