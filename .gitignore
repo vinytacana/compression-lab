@@ -1,0 +1,55 @@
+# Build directories and C/C++ / CMake artifacts
+build/
+cmake-build-*/
+out/
+Testing/
+compile_commands.json
+CTestTestfile.cmake
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.dylib
+*.dll
+*.exe
+*.d
+*.gcda
+*.gcno
+*.gcov
+
+# Python and backend artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+*.egg-info/
+
+# Frontend, Node, and test artifacts
+node_modules/
+dist/
+.vite/
+coverage/
+playwright-report/
+test-results/
+.eslintcache
+
+# Local environment variables (keep sample templates tracked)
+.env
+.env.*
+!.env.example
+
+# Temporary files, logs, and OS/editor swap artifacts
+*.log
+tmp/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
