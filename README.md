@@ -159,3 +159,32 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for branching, Conventional Commits, pull
 ## License
 
 License selection is pending maintainer decision. No open-source license has been assigned yet.
+
+### Educational terminal laboratory
+
+The Linux/POSIX CLI includes Brazilian Portuguese lessons using the actual codec
+execution. Quote the input to preserve spaces. Input is interpreted as bytes,
+so a UTF-8 character can occupy more than one byte. The educational limit is
+64 bytes and does not change the file-command limits.
+
+```sh
+compression-lab demo "ABRACADABRA"
+compression-lab demo "ABRACADABRA" --step
+compression-lab demo "ABRACADABRA" --tree
+compression-lab demo "ABRACADABRA" --decode
+compression-lab --no-color menu
+```
+
+In step mode, press Enter to advance or `q` to cancel. The menu offers file
+operations and examples, including empty, singleton and binary inputs. Control
+bytes are escaped. Plain output works without terminal colors.
+
+The greedy construction combines the two lowest weights at each merge, with
+deterministic tie-breaking. The construction tree establishes code lengths.
+Canonical codes and their decoding tree can assign different bit paths while
+preserving those lengths. The payload's useful bit count excludes padding and
+metadata. For example, the actual ABRACADABRA payload has 23 useful bits, but
+the complete HUF1 file occupies 41 bytes because of its header and symbol table.
+CRC32 detects accidental corruption and does not authenticate data. This is an
+educational implementation, with no claim of industrial compression performance.
+Web interfaces and additional compression algorithms remain future work.
