@@ -50,7 +50,7 @@ text = golden.stdout.decode('utf-8')
 positions = [text.index(x) for x in ['> Mínimos #2 (1) + #3 (1)', '> Mínimos #1 (2) + #5 (2)', '> Mínimos #4 (2) + #6 (4)', '> Mínimos #0 (5) + #7 (6)']]
 check(positions == sorted(positions), 'merge order')
 aab = run(['demo', 'AAB']).stdout.decode('utf-8')
-check('#2 peso=3 -> 0:#1 1:#0' in aab and 'A 0x41 1 bits: 0' in aab, 'distinct trees')
+check('#2 peso=3 -> 0:#1 1:#0' in aab and 'A 0x41 1 bit: 0' in aab, 'distinct trees')
 check('N/A' in run(['demo', '']).stdout.decode('utf-8'), 'empty ratio')
 check('profundidade estrutural zero' in run(['demo', 'X']).stdout.decode('utf-8'), 'singleton')
 check(b'\\xC3\\xA9' in run(['demo', 'é']).stdout, 'utf8 escaped')
@@ -64,6 +64,8 @@ import fcntl
 import pty
 import struct
 import termios
+import select
+import time
 master, slave = pty.openpty()
 try:
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 24, 40, 0, 0))
@@ -71,7 +73,10 @@ try:
     os.close(slave)
     slave = -1
     chunks = []
+    deadline = time.monotonic() + 15
     while True:
+        remaining = deadline - time.monotonic()
+        check(remaining > 0 and select.select([master], [], [], remaining)[0], "pty timeout")
         try:
             data = os.read(master, 4096)
         except OSError:
@@ -84,3 +89,106 @@ finally:
     os.close(master)
     if slave >= 0:
         os.close(slave)
+
+# CRLF delimiters are not part of the 64-byte text limit.
+r = run(['menu'], b'5\r\n' + b'A' * 64 + b'\r\n0\r\n')
+check(r.returncode == 0 and b'Restaurado: ' + b'A' * 64 in r.stdout, 'CRLF boundary')
+r = run(['demo', 'ABRACADABRA', '--step'], b'\r\n' * 100)
+check(r.returncode == 0 and b'Restaurado: ABRACADABRA' in r.stdout, 'CRLF step')
+r = run(['demo', 'AB', '--step'], b'q\r\n')
+check(r.returncode == 0 and 'cancelada'.encode() in r.stdout, 'CRLF cancel')
+r = run(['demo', 'AB', '--step'], b'qextra\r\nq\n')
+check(b'Use Enter' in r.stdout, 'reject extra cancellation bytes')
+
+for flag in ('--version', '-V'):
+    check(run([flag]).stdout == b'compression-lab 1.0.0\n', 'exact version')
+r = run(['demo', 'AAB', '--step'], b'x\n' * 1100)
+check(r.returncode == 0 and len(r.stdout.splitlines()) <= 1024, 'bounded retries')
+check('limite de saída'.encode() in r.stdout and b'CRC32 verificado' in r.stdout, 'bounded summary')
+r = run(['menu'], b'6\nAAB\n')
+check(b'EOF' in r.stdout and b'Resultado: 0' not in r.stdout and r.stdout.count(b'Op') == 1, 'menu EOF')
+check('Árvore de construção'.encode() in golden.stdout and b'|-- 0:' in golden.stdout, 'hierarchical tree')
+check(b'Codifica' not in run(['demo','AAB','--decode']).stdout, 'decode focus')
+r = run(['demo', 'X', '--tree', '--step'], b'')
+check(b'EOF' in r.stdout, 'singleton partial page')
+
+# Validate actual emitted widths, with a bounded PTY read deadline.
+def pty_width(columns, args):
+    master, slave = pty.openpty()
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 24, columns, 0, 0))
+    proc = subprocess.Popen([exe, '--no-color', *args], stdin=subprocess.DEVNULL,
+                            stdout=slave, stderr=subprocess.PIPE)
+    os.close(slave)
+    output = bytearray()
+    try:
+        deadline = time.monotonic() + 15
+        while True:
+            remaining = deadline - time.monotonic()
+            check(remaining > 0 and select.select([master], [], [], remaining)[0], 'width timeout')
+            try:
+                part = os.read(master, 4096)
+            except OSError:
+                break
+            if not part:
+                break
+            output.extend(part)
+            check(len(output) < 200000, 'pty output bound')
+        check(proc.wait(timeout=1) == 0, 'pty exit')
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+        os.close(master)
+    lines = output.decode('utf-8').splitlines()
+    check(all(len(line) <= columns for line in lines), 'width %d' % columns)
+    return lines
+
+for width in (40, 80):
+    check(any('CRC32' in line for line in pty_width(width, ['demo', 'AAB'])), 'narrow summary')
+maximum = ''.join(chr(i) for i in range(33, 97))
+r = run(['demo', maximum, '--step'], b'\n' * 600)
+check(r.returncode == 0 and len(r.stdout.splitlines()) <= 1024, 'maximum lesson lines')
+check('limite de saída'.encode() not in r.stdout and b'CRC32 verificado' in r.stdout, 'complete maximum')
+
+# Boundary normalization in path inputs happens before filesystem access.
+for ending in (b'\n', b'\r\n'):
+    r = run(['menu'], b'3\n' + b'x' * 4095 + ending + b'0\n')
+    check('Entrada inválida'.encode() not in r.stdout, 'valid path length')
+    r = run(['menu'], b'3\n' + b'x' * 4096 + ending + b'\n0\n')
+    check('Entrada inválida'.encode() in r.stdout, 'invalid path length')
+    r = run(['menu'], b'5\n' + b'A' * 65 + ending + b'\n0\n')
+    check('Entrada inválida'.encode() in r.stdout, 'invalid text length')
+for width in (40, 80):
+    lines = pty_width(width, ['demo', maximum])
+    check(len(lines) <= 1024 and any('CRC32' in line for line in lines), 'maximum narrow output')
+
+check(b'Padding: 1 bit zero [0]' in golden.stdout, 'singular padding')
+
+# Prompt must be visible before the first input is sent to an interactive PTY.
+master, slave = pty.openpty()
+proc = subprocess.Popen([exe, 'demo', 'AAB', '--step'], stdin=slave,
+                        stdout=slave, stderr=subprocess.PIPE)
+os.close(slave)
+try:
+    captured = bytearray()
+    deadline = time.monotonic() + 10
+    while b'[Enter continua' not in captured:
+        remaining = deadline - time.monotonic()
+        check(remaining > 0 and select.select([master], [], [], remaining)[0], 'prompt timeout')
+        captured.extend(os.read(master, 4096))
+        check(len(captured) < 100000, 'prompt output bound')
+    os.write(master, b'q\n')
+    while proc.poll() is None:
+        remaining = deadline - time.monotonic()
+        check(remaining > 0, 'cancel timeout')
+        if select.select([master], [], [], min(remaining, 0.1))[0]:
+            try:
+                captured.extend(os.read(master, 4096))
+            except OSError:
+                break
+    check(proc.wait(timeout=2) == 0, 'interactive cancel exit')
+finally:
+    if proc.poll() is None:
+        proc.kill()
+        proc.wait()
+    os.close(master)

@@ -1,12 +1,52 @@
-#define _POSIX_C_SOURCE 200809L
+#define _GNU_SOURCE
 #include "demo.h"
 #include "compression_lab/huf1.h"
 #include "trace.h"
+#include <errno.h>
 #include <inttypes.h>
 #include <poll.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <unistd.h>
 
+/* A per-invocation stream keeps presentation output bounded.  The final
+ * twelve lines are reserved for an interruption notice and verified totals. */
+typedef struct {
+  FILE *target;
+  size_t lines, column, width;
+  int stopped, summary;
+} output_limit_t;
+static ssize_t limited_write(void *context, const char *buffer, size_t length) {
+  output_limit_t *o = context;
+  for (size_t i = 0; i < length; ++i) {
+    unsigned char c = (unsigned char)buffer[i];
+    if (o->stopped && !o->summary)
+      continue;
+    int continuation = (c & 0xc0u) == 0x80u;
+    if (c != '\n' && !continuation && o->column >= o->width) {
+      if (!o->summary && o->lines >= 950) {
+        o->stopped = 1;
+        continue;
+      }
+      if (fputc('\n', o->target) == EOF)
+        return -1;
+      o->lines++;
+      o->column = 0;
+    }
+    if (c == '\n' && !o->summary && o->lines >= 950) {
+      o->stopped = 1;
+      continue;
+    }
+    if (fputc(c, o->target) == EOF)
+      return -1;
+    if (c == '\n') {
+      o->lines++;
+      o->column = 0;
+    } else if (!continuation)
+      o->column++;
+  }
+  return (ssize_t)length;
+}
 typedef struct {
   clab_histogram_t histogram;
   clab_heap_entry_t heap[64];
@@ -111,12 +151,19 @@ static void bits(FILE *out, const uint8_t *p, size_t begin, size_t end) {
           out);
   }
 }
-static int pause_step(int step, FILE *out, FILE *in) {
+static int pause_step(int step, FILE *out, FILE *in, output_limit_t *limit) {
+  if (fflush(out) == EOF)
+    return 5;
+  if (limit->stopped)
+    return 2;
   if (!step)
     return 0;
   for (;;) {
-    if (fprintf(out, "[Enter continua, q cancela] ") < 0 || fflush(out) == EOF)
+    if (fprintf(out, "[Enter continua, q cancela] ") < 0 ||
+        fflush(out) == EOF || fflush(limit->target) == EOF)
       return 5;
+    if (limit->stopped)
+      return 2;
     if (!isatty(fileno(in))) {
       struct pollfd fd = {fileno(in), POLLIN, 0};
       int ready = poll(&fd, 1, 100);
@@ -124,7 +171,7 @@ static int pause_step(int step, FILE *out, FILE *in) {
         return 5;
       if (!ready) {
         fprintf(out, "\nApresentação incompleta: entrada indisponível.\n");
-        return 1;
+        return 3;
       }
     }
     int c = fgetc(in);
@@ -132,9 +179,10 @@ static int pause_step(int step, FILE *out, FILE *in) {
       if (ferror(in))
         return 5;
       fprintf(out, "\nApresentação interrompida por EOF.\n");
-      return 1;
+      return 3;
     }
-    int first = c, extra = 0;
+    int first = c, extra = 0, last = c;
+    size_t input_bytes = 1;
     while (c != '\n' && c != EOF) {
       if (!isatty(fileno(in))) {
         struct pollfd fd = {fileno(in), POLLIN, 0};
@@ -143,15 +191,30 @@ static int pause_step(int step, FILE *out, FILE *in) {
           return 5;
         if (!ready) {
           fprintf(out, "\nApresentação incompleta: entrada indisponível.\n");
-          return 1;
+          return 3;
         }
       }
+      if (++input_bytes > 4096) {
+        fprintf(out, "\nApresentação incompleta: entrada longa demais.\n");
+        return 3;
+      }
       c = fgetc(in);
-      if (c != '\n' && c != EOF)
-        extra = 1;
+      if (c != '\n' && c != EOF) {
+        if (extra < 2)
+          ++extra;
+        last = c;
+      }
     }
-    if (c == EOF && ferror(in))
-      return 5;
+    if (c == EOF) {
+      if (ferror(in))
+        return 5;
+      fprintf(out, "\nApresentação interrompida por EOF.\n");
+      return 3;
+    }
+    if (first == '\r' && c == '\n' && !extra)
+      return 0;
+    if (first == 'q' && extra == 1 && last == '\r')
+      extra = 0;
     if (first == 'q' && !extra) {
       fprintf(out, "Apresentação cancelada.\n");
       return 1;
@@ -162,6 +225,56 @@ static int pause_step(int step, FILE *out, FILE *in) {
   }
 }
 
+/* Both displays traverse the captured snapshots, without constructing codes. */
+static void tree_diagram(FILE *out, const lesson_t *l, int canonical) {
+  struct item {
+    int node;
+    unsigned depth, edge;
+    uint16_t mask;
+  } stack[127];
+  size_t used = 0;
+  int root = canonical ? (l->trie_count && l->histogram.distinct ? 0 : -1)
+                       : (l->tree.node_count ? (int)l->tree.root : -1);
+  if (root < 0)
+    return;
+  stack[used++] = (struct item){root, 0, 0, 0};
+  while (used) {
+    struct item cur = stack[--used];
+    for (unsigned j = 0; j < cur.depth; j++)
+      fprintf(out, (cur.mask & (uint16_t)(1u << j)) ? "|   " : "    ");
+    if (cur.depth)
+      fprintf(out, "%s-- %u: ",
+              (cur.mask & (uint16_t)(1u << (cur.depth - 1))) ? "|" : "`",
+              cur.edge);
+    int left, right, sym = -1;
+    if (canonical) {
+      left = l->trie[cur.node].child[0];
+      right = l->trie[cur.node].child[1];
+      sym = l->trie[cur.node].symbol;
+    } else {
+      clab_huffman_node_t node = l->tree.nodes[cur.node];
+      left = node.left == CLAB_HUFFMAN_INVALID_NODE ? -1 : (int)node.left;
+      right = node.right == CLAB_HUFFMAN_INVALID_NODE ? -1 : (int)node.right;
+      if (left < 0)
+        sym = node.min_symbol;
+    }
+    if (sym >= 0)
+      symbol(out, (uint8_t)sym);
+    else
+      fprintf(out, "#%d", cur.node);
+    if (!canonical)
+      fprintf(out, " (%" PRIu64 ")", l->tree.nodes[cur.node].weight);
+    fputc('\n', out);
+    if (cur.depth >= 11)
+      continue;
+    if (right >= 0)
+      stack[used++] = (struct item){right, cur.depth + 1, 1, cur.mask};
+    if (left >= 0)
+      stack[used++] =
+          (struct item){left, cur.depth + 1, 0,
+                        (uint16_t)(cur.mask | (uint16_t)(1u << cur.depth))};
+  }
+}
 int clab_demo(const uint8_t *input, size_t n, int step, int mode, FILE *out,
               FILE *in) {
   if (n > 64)
@@ -183,6 +296,19 @@ int clab_demo(const uint8_t *input, size_t n, int step, int mode, FILE *out,
   clab_huf1_view_t view;
   if (clab_huf1_parse(container, size, 64, &view) != CLAB_STATUS_OK)
     return 5;
+  FILE *destination = out;
+  struct winsize ws = {0};
+  size_t width = 80;
+  if (isatty(fileno(destination)) &&
+      ioctl(fileno(destination), TIOCGWINSZ, &ws) == 0 && ws.ws_col >= 20)
+    width = ws.ws_col;
+  output_limit_t limit = {destination, 0, 0, width, 0, 0};
+  cookie_io_functions_t io = {.write = limited_write};
+  out = fopencookie(&limit, "w", io);
+  if (!out)
+    return 5;
+  setvbuf(out, NULL, _IONBF, 0);
+  int playback = 0;
   fprintf(out,
           "\n=== Laboratório Huffman ===\nEntrada (%zu bytes, UTF-8 é "
           "processado em bytes): ",
@@ -219,11 +345,20 @@ int clab_demo(const uint8_t *input, size_t n, int step, int mode, FILE *out,
           fputc('#', out);
         fputc('\n', out);
         if (++page % 12 == 0) {
-          int rc = pause_step(step, out, in);
-          if (rc)
-            return rc == 1 ? 0 : rc;
+          int rc = pause_step(step, out, in, &limit);
+          if (rc) {
+            playback = rc;
+            goto summary;
+          }
         }
       }
+    if (page % 12 != 0 || page == 0) {
+      int rc = pause_step(step, out, in, &limit);
+      if (rc) {
+        playback = rc;
+        goto summary;
+      }
+    }
     fprintf(out, "Heap inicial (vetor interno): ");
     for (size_t i = 0; i < lesson.heap_count; i++) {
       if (i && i % 4 == 0)
@@ -247,29 +382,51 @@ int clab_demo(const uint8_t *input, size_t n, int step, int mode, FILE *out,
               lesson.merges[i].right.node_id, lesson.merges[i].right.weight,
               lesson.merges[i].parent.node_id, lesson.merges[i].parent.weight,
               cost);
+      fprintf(out, "  Seleções: ");
+      for (size_t k = 0; k < 2; k++) {
+        clab_heap_entry_t e =
+            k ? lesson.merges[i].right : lesson.merges[i].left;
+        const clab_huffman_node_t *node = &lesson.tree.nodes[e.node_id];
+        if (k)
+          fprintf(out, " + ");
+        if (node->left == CLAB_HUFFMAN_INVALID_NODE)
+          symbol(out, node->min_symbol);
+        else
+          fprintf(out, "#%u", e.node_id);
+        fprintf(out, " (%" PRIu64 ")", e.weight);
+      }
+      fputc('\n', out);
       uint16_t remove[2] = {lesson.merges[i].left.node_id,
                             lesson.merges[i].right.node_id};
       for (size_t j = 0; j < 2; j++) {
         size_t k = 0;
         while (k < member_count && members[k].node_id != remove[j])
           k++;
-        if (k == member_count)
-          return 5;
+        if (k == member_count) {
+          playback = 5;
+          goto summary;
+        }
         members[k] = members[--member_count];
       }
       members[member_count++] = lesson.merges[i].parent;
       fprintf(out, "  Membros restantes (sem ordem): ");
-      for (size_t j = 0; j < member_count; j++) {
+      for (size_t j = 0; j < member_count && j < 8; j++) {
         if (j && j % 8 == 0)
           fprintf(out, "\n  ");
-        fprintf(out, "#%u ", members[j].node_id);
+        fprintf(out, "#%u:%" PRIu64 " ", members[j].node_id, members[j].weight);
       }
+      if (member_count > 8)
+        fprintf(out, "... (+%zu)", member_count - 8);
       fputc('\n', out);
-      int rc = pause_step(step, out, in);
-      if (rc)
-        return rc == 1 ? 0 : rc;
+      int rc = pause_step(step, out, in, &limit);
+      if (rc) {
+        playback = rc;
+        goto summary;
+      }
     }
     fprintf(out, "\n--- Árvore de construção (arestas 0/1) ---\n");
+    if (limit.width >= 72 && lesson.histogram.distinct <= 12)
+      tree_diagram(out, &lesson, 0);
     if (!lesson.tree.node_count)
       fprintf(out, "Árvore vazia.\n");
     for (size_t i = 0; i < lesson.tree.node_count; i++) {
@@ -282,32 +439,55 @@ int clab_demo(const uint8_t *input, size_t n, int step, int mode, FILE *out,
         fprintf(out, " -> 0:#%u 1:#%u", node->left, node->right);
       fputc('\n', out);
       if ((i + 1) % 12 == 0) {
-        int rc = pause_step(step, out, in);
-        if (rc)
-          return rc == 1 ? 0 : rc;
+        int rc = pause_step(step, out, in, &limit);
+        if (rc) {
+          playback = rc;
+          goto summary;
+        }
       }
     }
   }
+  if (mode != 2 && lesson.tree.node_count % 12 != 0) {
+    int rc = pause_step(step, out, in, &limit);
+    if (rc) {
+      playback = rc;
+      goto summary;
+    }
+  }
   if (view.layout.symbol_count == 1)
-    fprintf(out,
-            "Um símbolo: profundidade estrutural zero, código de um bit 0.\n");
+    fprintf(out, "Um símbolo: profundidade estrutural zero e custo de fusão "
+                 "zero; cada byte usa um bit 0.\n");
   fprintf(out, "\n--- Comprimentos e códigos canônicos ---\n");
   size_t code_rows = 0;
   for (size_t i = 0; i < 256; i++)
     if (lesson.lengths[i]) {
       symbol(out, (uint8_t)i);
-      fprintf(out, " 0x%02X %u bits: ", (unsigned)i, lesson.lengths[i]);
+      fprintf(out, " 0x%02X %u %s: ", (unsigned)i, lesson.lengths[i],
+              lesson.lengths[i] == 1 ? "bit" : "bits");
       bits(out, lesson.codes[i].bytes, 0, lesson.lengths[i]);
-      fprintf(out, " (peso: %" PRIu64 " bits)",
-              lesson.histogram.frequencies[i] * (uint64_t)lesson.lengths[i]);
+      uint64_t contribution =
+          lesson.histogram.frequencies[i] * (uint64_t)lesson.lengths[i];
+      fprintf(out, " (peso: %" PRIu64 " %s)", contribution,
+              contribution == 1 ? "bit" : "bits");
       fputc('\n', out);
       if (++code_rows % 12 == 0) {
-        int rc = pause_step(step, out, in);
-        if (rc)
-          return rc == 1 ? 0 : rc;
+        int rc = pause_step(step, out, in, &limit);
+        if (rc) {
+          playback = rc;
+          goto summary;
+        }
       }
     }
+  if (code_rows % 12 != 0 || code_rows == 0) {
+    int rc = pause_step(step, out, in, &limit);
+    if (rc) {
+      playback = rc;
+      goto summary;
+    }
+  }
   fprintf(out, "\n--- Árvore de decodificação canônica (arestas 0/1) ---\n");
+  if (limit.width >= 72 && lesson.histogram.distinct <= 12)
+    tree_diagram(out, &lesson, 1);
   for (size_t i = 0; i < lesson.trie_count; i++) {
     fprintf(out, "#%zu", i);
     if (lesson.trie[i].symbol >= 0) {
@@ -319,12 +499,21 @@ int clab_demo(const uint8_t *input, size_t n, int step, int mode, FILE *out,
           fprintf(out, " -> %u:#%d", j, lesson.trie[i].child[j]);
     fputc('\n', out);
     if ((i + 1) % 12 == 0) {
-      int rc = pause_step(step, out, in);
-      if (rc)
-        return rc == 1 ? 0 : rc;
+      int rc = pause_step(step, out, in, &limit);
+      if (rc) {
+        playback = rc;
+        goto summary;
+      }
     }
   }
-  if (mode != 1) {
+  if (lesson.trie_count % 12 != 0) {
+    int rc = pause_step(step, out, in, &limit);
+    if (rc) {
+      playback = rc;
+      goto summary;
+    }
+  }
+  if (mode != 1 && mode != 2) {
     fprintf(out, "\n--- Codificação ---\n");
     for (size_t i = 0; i < lesson.write_count; i++) {
       fprintf(out, "[%zu,%zu) ", lesson.writes[i].begin, lesson.writes[i].end);
@@ -332,9 +521,11 @@ int clab_demo(const uint8_t *input, size_t n, int step, int mode, FILE *out,
       fprintf(out, " -> ");
       bits(out, view.payload, lesson.writes[i].begin, lesson.writes[i].end);
       fputc('\n', out);
-      int rc = pause_step(step, out, in);
-      if (rc)
-        return rc == 1 ? 0 : rc;
+      int rc = pause_step(step, out, in, &limit);
+      if (rc) {
+        playback = rc;
+        goto summary;
+      }
     }
   }
   fprintf(out, "Bits úteis: ");
@@ -347,8 +538,9 @@ int clab_demo(const uint8_t *input, size_t n, int step, int mode, FILE *out,
   for (size_t i = 0; i < view.layout.payload_bytes; i++)
     fprintf(out, "%02X%s", view.payload[i],
             i + 1 < view.layout.payload_bytes ? " " : "");
-  fprintf(out, "\nPadding: %u bits zero [",
-          (unsigned)((8u - view.metadata.payload_bits % 8u) % 8u));
+  unsigned padding = (unsigned)((8u - view.metadata.payload_bits % 8u) % 8u);
+  fprintf(out, "\nPadding: %u %s zero [", padding,
+          padding == 1 ? "bit" : "bits");
   for (size_t i = (size_t)view.metadata.payload_bits;
        i < view.layout.payload_bytes * 8; i++)
     fputc('0', out);
@@ -361,12 +553,19 @@ int clab_demo(const uint8_t *input, size_t n, int step, int mode, FILE *out,
       fprintf(out, " -> ");
       symbol(out, restored[i]);
       fputc('\n', out);
-      int rc = pause_step(step, out, in);
-      if (rc)
-        return rc == 1 ? 0 : rc;
+      int rc = pause_step(step, out, in, &limit);
+      if (rc) {
+        playback = rc;
+        goto summary;
+      }
     }
   }
 summary:
+  if (fflush(out) == EOF)
+    playback = 5;
+  limit.summary = 1;
+  if (limit.stopped)
+    fprintf(out, "\nApresentação incompleta: limite de saída atingido.\n");
   fprintf(out, "\nCRC32 verificado: %08" PRIX32 "\nRestaurado: ",
           view.metadata.crc32);
   bytes(out, restored, got);
@@ -386,5 +585,14 @@ summary:
     fprintf(out, "Taxas: N/A para entrada vazia.\n");
   fprintf(out, "Metadados podem superar a economia para entradas pequenas. "
                "CRC32 detecta corrupção, não autentica.\n");
-  return ferror(out) ? 5 : 0;
+  int failed = ferror(out) || fflush(out) == EOF;
+  if (fclose(out) == EOF)
+    failed = 1;
+  if (failed || ferror(destination) || playback == 5)
+    return 5;
+  if (playback == 3)
+    return 6;
+  if (playback == 1 || playback == 2)
+    return 7;
+  return 0;
 }

@@ -54,7 +54,7 @@ where $d_i$ is the depth (code length in bits) of symbol $i$ in the binary codin
 
 ## Planned Architecture
 
-The planned architecture keeps algorithm logic independent of HTTP transport, filesystem policy, and browser rendering:
+The following extended architecture is deferred. The current terminal MVP runs the native library directly:
 
 ```text
 React / TypeScript / Vite + D3.js UI (planned)
@@ -139,7 +139,7 @@ cmp "entrada.txt" "restaurado.txt"
 
 Compression reads at most 10 MiB. HUF1 input is limited to 10 MiB plus 540 bytes, including externally produced containers. Restored data is limited to 64 MiB. Compression uses an input snapshot, payload workspace and container buffer, bounded by approximately 3 times the input plus 540 bytes. Decompression and verification use a container snapshot plus separate workspace and output buffers, up to approximately 138 MiB at the individual limits, plus overhead. Allocation failures return a resource-limit error.
 
-Existing output paths, including symlinks and aliases, are never overwritten. A private temporary directory is created in the output directory. Output files are created with permissions no broader than 0600. The completed temporary file is flushed and closed, then published with an atomic no-replace hard link. Handled failures attempt cleanup. This guarantees atomic visibility when the filesystem supports hard links, but does not guarantee crash durability. An error during cleanup after publication can leave a complete destination or temporary directory. If terminal output fails after publication, the complete destination remains in place and the command exits with code 5. Abrupt termination can leave temporary files. `inspect` checks container structure and displays declared CRC and canonical codes. It reports the fixed header and symbol table separately, and total metadata as their sum. `verify` decodes and verifies the CRC without creating an output file. CRC detects accidental corruption and is not authentication.
+Existing output paths, including symlinks and aliases, are never overwritten. Use stable, trusted input and destination directories and do not modify input files while they are read. Concurrent hostile ancestor-directory replacement is outside the publication guarantee. A private temporary directory is created in the output directory. Output files are created with permissions no broader than 0600. The completed temporary file is flushed and closed, then published with an atomic no-replace hard link. Handled failures attempt cleanup. This guarantees atomic visibility when the filesystem supports hard links, but does not guarantee crash durability. An error during cleanup after publication can leave a complete destination or temporary directory. If terminal output fails after publication, the complete destination remains in place and the command exits with code 5. Abrupt termination can leave temporary files. `inspect` checks container structure and displays declared CRC and canonical codes. It reports the fixed header and symbol table separately, and total metadata as their sum. `verify` decodes and verifies the CRC without creating an output file. CRC detects accidental corruption and is not authentication.
 
 Exit codes are 0 for success, 2 for usage, 3 for malformed input or integrity failure, 4 for a resource limit, and 5 for I/O or internal errors. Compression can increase file size. Empty input has no defined compression ratio.
 
@@ -149,7 +149,7 @@ Continuous integration in [.github/workflows/native-ci.yml](.github/workflows/na
 
 The native build, CI, histogram, min-heap, Huffman tree, code lengths, canonical codes, bitstream, HUF1 container, CRC-32, and Huffman encoder and decoder are implemented. Remaining codec, backend, and frontend work will be introduced incrementally:
 
-1. **Core & Huffman Lab (P0):** CMake/CTest build, native CI, byte histogram, deterministic min-heap, Huffman tree, code lengths, and canonical codes, bit I/O, `HUF1` container format, CRC32, encoder and decoder (**implemented**), followed by CLI, deterministic trace, FastAPI foundation and native adapter, and React/D3.js interactive visualization.
+1. **Core & Huffman Lab (P0):** CMake/CTest build, native CI, byte histogram, deterministic min-heap, Huffman tree, code lengths, and canonical codes, bit I/O, `HUF1` container format, CRC32, encoder and decoder (**implemented**), with file CLI, deterministic trace and terminal playback (**implemented**). FastAPI, native adapter, and React/D3.js remain deferred.
 2. **Additional Algorithms & Benchmarks (P1):** RLE codec and visualization, `RHF1` hybrid codec, educational LZ77 and sliding-window visualization, reproducible benchmark runner, and dashboard with CSV/JSON export.
 3. **Real-World Formats & Hardening (P2):** ZIP/DEFLATE block inspection, PNG filter and IDAT analysis, JPEG baseline stage demonstrations and quality comparisons, reference modern codec comparisons (DEFLATE/zlib, Brotli, Zstandard, LZMA), end-to-end integration/security hardening, and academic documentation.
 
@@ -165,14 +165,14 @@ so a UTF-8 character can occupy more than one byte. The educational limit is
 64 bytes and does not change the file-command limits.
 
 ```sh
-compression-lab demo "ABRACADABRA"
-compression-lab demo "ABRACADABRA" --step
-compression-lab demo "ABRACADABRA" --tree
-compression-lab demo "ABRACADABRA" --decode
-compression-lab --no-color menu
+./build/release/compression-lab demo "ABRACADABRA"
+./build/release/compression-lab demo "ABRACADABRA" --step
+./build/release/compression-lab demo "ABRACADABRA" --tree
+./build/release/compression-lab demo "ABRACADABRA" --decode
+./build/release/compression-lab --no-color menu
 ```
 
-In step mode, press Enter to advance or `q` to cancel. The menu offers file
+Run `cmake -S core -B build/release -DCMAKE_BUILD_TYPE=Release` and `cmake --build build/release` first. To install for the current user, run `install -Dm755 build/release/compression-lab "$HOME/.local/bin/compression-lab"`. The terminal renderer uses Linux/POSIX and the libc `fopencookie` extension. In step mode, press Enter to advance or `q` to cancel. Redirected step input closes the presentation after 100 ms without input. Each demonstration limits output to 1,024 lines. The menu offers file
 operations and examples, including empty, singleton and binary inputs. Control
 bytes are escaped. Plain output works without terminal colors.
 

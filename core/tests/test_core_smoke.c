@@ -25,6 +25,12 @@ static int test_version_api(void) {
     TEST_CHECK(clab_version_major() == COMPRESSION_LAB_VERSION_MAJOR);
     TEST_CHECK(clab_version_minor() == COMPRESSION_LAB_VERSION_MINOR);
     TEST_CHECK(clab_version_patch() == COMPRESSION_LAB_VERSION_PATCH);
+    char numeric[64];
+    int count = snprintf(numeric, sizeof numeric, "%d.%d.%d", clab_version_major(),
+                         clab_version_minor(), clab_version_patch());
+    TEST_CHECK(count > 0 && (size_t)count < sizeof numeric);
+    if (ver != NULL) TEST_CHECK(strcmp(ver, numeric) == 0);
+    TEST_CHECK(strcmp(numeric, "1.0.0") == 0);
 
     return failures;
 }
