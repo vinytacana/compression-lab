@@ -1,0 +1,89 @@
+# Compression Lab
+
+> From the greedy paradigm to modern compression: an interactive educational laboratory for Huffman coding, classic compression techniques, and real-world file formats.
+
+## Current Status
+
+**Stage:** Initial repository bootstrap.
+
+Only the foundational repository documentation, development conventions, and pull request template exist at this stage. No executable compression engine, HTTP backend, web interface, or measured benchmarks are implemented yet.
+
+| Area | Status | Notes |
+|---|---|---|
+| Repository foundation (`README.md`, `CONTRIBUTING.md`, `.editorconfig`, `.gitignore`, PR template) | **Implemented** | Initial conventions and project overview |
+| Native C17 compression core | **Planned** | Not yet implemented |
+| Python / FastAPI backend service | **Planned** | Not yet implemented |
+| React / TypeScript / D3.js educational UI | **Planned** | Not yet implemented |
+| Benchmarks and real-world format inspection | **Planned** | Not yet implemented |
+
+## Educational Purpose
+
+**Compression Lab** is an academic and portfolio project built to study, implement, and evaluate lossless compression algorithms transparently. Rather than trying to outperform mature industrial libraries, the project makes internal data structures, greedy decisions, bit-level encoding, and container overhead directly inspectable while keeping theoretical models clearly separated from measured file outputs.
+
+The project connects three complementary layers:
+
+1. **Theory:** greedy choice proofs, optimal substructure, prefix-free binary codes, min-heap priority queues, and Shannon entropy.
+2. **Systems implementation:** a byte-oriented native C17 core with explicit bit packing, framing headers, integrity checksums, and round-trip verification.
+3. **Real-world formats and comparisons:** inspecting how entropy coding and dictionary or run-length stages behave inside formats such as DEFLATE/ZIP, PNG, and JPEG, alongside reference codecs.
+
+Repository-facing code, technical documentation, commit messages, and pull requests are written in English; the planned educational user interface and teaching explanations will target Brazilian Portuguese.
+
+## Huffman Coding and the Greedy Paradigm
+
+Created by David A. Huffman in 1952, Huffman coding is a classical example of a **greedy algorithm** that produces an optimal solution for symbol-by-symbol prefix-free coding under known positive frequencies $f_i$:
+
+$$\min \sum_i f_i \, d_i$$
+
+where $d_i$ is the depth (code length in bits) of symbol $i$ in the binary coding tree.
+
+- **Greedy choice and optimal substructure:** at each step, selecting and merging the two nodes with the smallest weights via a min-heap preserves the existence of an optimal prefix-free tree. Repeating this local choice yields a globally optimal weighted path length for the zero-order symbol model.
+- **Prefix-free decoding:** because every symbol sits at a leaf, no codeword is a prefix of another, allowing sequential bit-by-bit decoding without delimiters.
+- **Shannon entropy vs. actual files:** for symbol probabilities $p_i = f_i / N$, zero-order entropy is $H(X) = -\sum_i p_i \log_2(p_i)$ and average code length is $L = \sum_i p_i d_i$. For two or more positive-probability symbols, $H \le L < H + 1$ holds for the raw codewords; complete compressed files also account for header metadata, symbol length tables, and byte-alignment padding.
+- **Construction tree vs. canonical codes:** exact canonical code bit patterns can differ from those read directly off the greedy construction tree while preserving identical optimal code lengths and enabling compact header serialization.
+
+## Planned Architecture
+
+The planned architecture keeps algorithm logic independent of HTTP transport, filesystem policy, and browser rendering:
+
+```text
+React / TypeScript / Vite + D3.js UI (planned)
+  └── HTTP API (JSON traces & binary streams)
+        └── Python / FastAPI backend (planned)
+              └── Explicit subprocess calls (no shell pipeline, bounded resources)
+                    └── Native C17 core & CLI + reference codec adapters (planned)
+```
+
+### Proposed C17 Compression Core
+
+- Standalone C17 library and CLI built with CMake (targeting GCC and Clang, CTest, and sanitizer builds).
+- Raw byte alphabet (`0..255`) with checked `uint64_t` frequency accounting and deterministic min-heap tie-breaking.
+- Separation between greedy tree construction and canonical code assignment (safely supporting code lengths up to 255 bits).
+- Explicit MSB-first bitstream reader/writer, custom binary framing (`HUF1`) with CRC32 integrity verification, and strict validation on decode.
+- Deterministic execution trace output for educational playback, followed in later phases by RLE, hybrid `RHF1`, and educational LZ77 modules.
+
+### Planned FastAPI Integration
+
+- Python / FastAPI orchestration layer exposing health, trace, compression, decompression, inspection, and benchmark endpoints.
+- Untrusted-input validation, bounded upload/output sizes, execution timeouts, isolated temporary files, and structured error mapping around the native CLI and reference inspection tools.
+
+### Planned React and D3.js Visualization
+
+- Desktop-friendly web application built with React, TypeScript, Vite, and D3.js/SVG (educational UI in Brazilian Portuguese).
+- Interactive Huffman tree and min-heap playback (step forward/back, play/pause, speed, and keyboard controls), synchronized pseudocode highlighting, encoding/decoding path tracing, canonical code table, and separated entropy vs. container size metrics.
+- Later modules for RLE runs, LZ77 sliding-window matching, reproducible benchmark charts/exports, and educational inspection of ZIP/DEFLATE, PNG, and JPEG stages.
+
+## Roadmap Overview
+
+All software modules below are **planned** and will be introduced incrementally across focused feature branches:
+
+1. **Core & Huffman Lab (P0):** CMake/CTest build and native CI, byte histogram, deterministic min-heap, Huffman tree and code lengths, canonical codes, bit I/O, `HUF1` container format, encoder/decoder, CRC32 and CLI, deterministic trace, FastAPI foundation and native adapter, and React/D3.js interactive visualization.
+2. **Additional Algorithms & Benchmarks (P1):** RLE codec and visualization, `RHF1` hybrid codec, educational LZ77 and sliding-window visualization, reproducible benchmark runner, and dashboard with CSV/JSON export.
+3. **Real-World Formats & Hardening (P2):** ZIP/DEFLATE block inspection, PNG filter and IDAT analysis, JPEG baseline stage demonstrations and quality comparisons, reference modern codec comparisons (DEFLATE/zlib, Brotli, Zstandard, LZMA), end-to-end integration/security hardening, and academic documentation.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for branching, Conventional Commits, pull request, verification, and authorship attribution guidelines.
+
+## License
+
+License selection is pending maintainer decision. No open-source license has been assigned yet.
