@@ -134,7 +134,7 @@ static int pause_step(int step, FILE *out, FILE *in) {
       fprintf(out, "\nApresentação interrompida por EOF.\n");
       return 1;
     }
-    int first = c, extra = 0;
+    int first = c, extra = 0, last = c;
     while (c != '\n' && c != EOF) {
       if (!isatty(fileno(in))) {
         struct pollfd fd = {fileno(in), POLLIN, 0};
@@ -147,11 +147,15 @@ static int pause_step(int step, FILE *out, FILE *in) {
         }
       }
       c = fgetc(in);
-      if (c != '\n' && c != EOF)
-        extra = 1;
+      if (c != '\n' && c != EOF) {
+        if (extra < 2) ++extra;
+        last = c;
+      }
     }
     if (c == EOF && ferror(in))
       return 5;
+    if (first == '\r' && c == '\n' && !extra) return 0;
+    if (first == 'q' && extra == 1 && last == '\r') extra = 0;
     if (first == 'q' && !extra) {
       fprintf(out, "Apresentação cancelada.\n");
       return 1;

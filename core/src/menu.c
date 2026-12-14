@@ -3,19 +3,19 @@
 /* 1 means a full line, 0 EOF, -1 invalid input, -2 I/O error. */
 static int line(FILE *in, char *buf, size_t cap) {
   size_t n = 0;
-  int c, bad = 0;
+  int c, bad = 0, pending_cr = 0;
   while ((c = fgetc(in)) != EOF && c != '\n') {
-    if (c == 0 || n + 1 >= cap)
-      bad = 1;
-    else if (!bad)
-      buf[n++] = (char)c;
+    if (pending_cr) {
+      if (n + 1 >= cap) bad = 1;
+      else if (!bad) buf[n++] = '\r';
+      pending_cr = 0;
+    }
+    if (c == '\r') pending_cr = 1;
+    else if (c == 0 || n + 1 >= cap) bad = 1;
+    else if (!bad) buf[n++] = (char)c;
   }
-  if (c == EOF)
-    return ferror(in) ? -2 : 0;
-  if (bad)
-    return -1;
-  if (n && buf[n - 1] == '\r')
-    n--;
+  if (c == EOF) return ferror(in) ? -2 : 0;
+  if (bad) return -1;
   buf[n] = '\0';
   return 1;
 }

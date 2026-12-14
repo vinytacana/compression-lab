@@ -84,3 +84,13 @@ finally:
     os.close(master)
     if slave >= 0:
         os.close(slave)
+
+# CRLF delimiters are not part of the 64-byte text limit.
+r = run(['menu'], b'5\r\n' + b'A' * 64 + b'\r\n0\r\n')
+check(r.returncode == 0 and b'Restaurado: ' + b'A' * 64 in r.stdout, 'CRLF boundary')
+r = run(['demo', 'ABRACADABRA', '--step'], b'\r\n' * 100)
+check(r.returncode == 0 and b'Restaurado: ABRACADABRA' in r.stdout, 'CRLF step')
+r = run(['demo', 'AB', '--step'], b'q\r\n')
+check(r.returncode == 0 and 'cancelada'.encode() in r.stdout, 'CRLF cancel')
+r = run(['demo', 'AB', '--step'], b'qextra\r\nq\n')
+check(b'Use Enter' in r.stdout, 'reject extra cancellation bytes')
