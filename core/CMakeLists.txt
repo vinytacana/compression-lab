@@ -91,6 +91,7 @@ add_library(compression_lab_core STATIC
     src/huf1.c
     src/crc32.c
     src/huffman_encoder.c
+    src/huffman_decoder.c
     src/version.c
 )
 add_library(compression_lab::core ALIAS compression_lab_core)
@@ -134,6 +135,11 @@ target_link_libraries(compression-lab
 include(CTest)
 
 if(BUILD_TESTING)
+    add_executable(test_huffman_decoder tests/test_huffman_decoder.c)
+    target_link_libraries(test_huffman_decoder PRIVATE compression_lab::core compression_lab_build_options)
+    add_test(NAME huffman_decoder COMMAND test_huffman_decoder)
+    add_executable(decoder_reference_driver tests/decoder_reference_driver.c)
+    target_link_libraries(decoder_reference_driver PRIVATE compression_lab::core compression_lab_build_options)
     add_executable(test_crc32 tests/test_crc32.c)
     target_link_libraries(test_crc32 PRIVATE compression_lab::core compression_lab_build_options)
     add_test(NAME crc32 COMMAND test_crc32)
@@ -151,6 +157,8 @@ if(BUILD_TESTING)
     add_test(NAME bitstream COMMAND test_bitstream)
 
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME huffman_decoder_reference COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_huffman_decoder_reference.py $<TARGET_FILE:decoder_reference_driver>)
     add_test(NAME huffman_encoder_reference COMMAND ${Python3_EXECUTABLE}
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_huffman_encoder_reference.py $<TARGET_FILE:huffman_encoder_reference_driver>)
     add_executable(huf1_reference_driver tests/huf1_reference_driver.c)
