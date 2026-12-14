@@ -4,14 +4,15 @@
 
 ## Current Status
 
-**Stage:** Initial repository bootstrap.
+**Stage:** Native C17 build infrastructure, CLI scaffold, and CI active; compression algorithms are not yet implemented.
 
-Only the foundational repository documentation, development conventions, and pull request template exist at this stage. No executable compression engine, HTTP backend, web interface, or measured benchmarks are implemented yet.
+The C17 library/CLI build system, CTest smoke suite, and GitHub Actions workflow are in place. No compression codecs, `HUF1`/`RHF1` format parsers, HTTP backend endpoints, web UI components, or measured benchmarks exist yet.
 
 | Area | Status | Notes |
 |---|---|---|
-| Repository foundation (`README.md`, `CONTRIBUTING.md`, `.editorconfig`, `.gitignore`, PR template) | **Implemented** | Initial conventions and project overview |
-| Native C17 compression core | **Planned** | Not yet implemented |
+| Repository foundation (`README.md`, `CONTRIBUTING.md`, `.editorconfig`, `.gitignore`, PR template) | **Implemented** | Conventions, contribution workflow, and artifact exclusions |
+| Native C17 build, CLI scaffold, CTest smoke suite, and CI | **Implemented** | Core version/status API, `--help`/`--version` CLI, GCC/Clang/sanitizer builds |
+| Compression algorithms (`Huffman`, `RLE`, `LZ77`, `HUF1`/`RHF1`, trace) | **Planned** | Not yet implemented |
 | Python / FastAPI backend service | **Planned** | Not yet implemented |
 | React / TypeScript / D3.js educational UI | **Planned** | Not yet implemented |
 | Benchmarks and real-world format inspection | **Planned** | Not yet implemented |
@@ -72,11 +73,63 @@ React / TypeScript / Vite + D3.js UI (planned)
 - Interactive Huffman tree and min-heap playback (step forward/back, play/pause, speed, and keyboard controls), synchronized pseudocode highlighting, encoding/decoding path tracing, canonical code table, and separated entropy vs. container size metrics.
 - Later modules for RLE runs, LZ77 sliding-window matching, reproducible benchmark charts/exports, and educational inspection of ZIP/DEFLATE, PNG, and JPEG stages.
 
+## Building and Testing the Native Core
+
+**Prerequisites:** CMake (`>= 3.22`), a C17 compiler (`GCC` or `Clang`), and a build tool such as GNU Make or Ninja. Out-of-source builds are required; configuring inside `core/` is rejected.
+
+### Debug and Release Builds
+
+```bash
+cmake -S core -B build/debug -DCMAKE_BUILD_TYPE=Debug
+cmake --build build/debug
+ctest --test-dir build/debug --output-on-failure
+```
+
+To build in `Release` mode:
+
+```bash
+cmake -S core -B build/release -DCMAKE_BUILD_TYPE=Release
+cmake --build build/release
+ctest --test-dir build/release --output-on-failure
+```
+
+To select a specific compiler (`gcc` or `clang`), pass `CC` during configure:
+
+```bash
+CC=clang cmake -S core -B build/clang-debug -DCMAKE_BUILD_TYPE=Debug
+cmake --build build/clang-debug
+ctest --test-dir build/clang-debug --output-on-failure
+```
+
+### Optional Sanitizers (ASan and UBSan)
+
+Enable AddressSanitizer and UndefinedBehaviorSanitizer with `-DCOMPRESSION_LAB_ENABLE_SANITIZERS=ON` (requires the compiler's sanitizer runtime libraries on the host):
+
+```bash
+CC=clang cmake -S core -B build/clang-asan \
+  -DCMAKE_BUILD_TYPE=Debug \
+  -DCOMPRESSION_LAB_ENABLE_SANITIZERS=ON
+cmake --build build/clang-asan
+ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
+  ctest --test-dir build/clang-asan --output-on-failure
+```
+
+### Current CLI Smoke Usage
+
+At this stage, the native executable only supports `--help` (`-h`) and `--version` (`-V`), exiting with status `0` on valid usage and `2` on missing or unknown arguments:
+
+```bash
+./build/debug/compression-lab --version
+./build/debug/compression-lab --help
+```
+
+Continuous integration in [.github/workflows/native-ci.yml](.github/workflows/native-ci.yml) builds and tests GCC and Clang across `Debug`, `Release`, and sanitizer configurations.
+
 ## Roadmap Overview
 
-All software modules below are **planned** and will be introduced incrementally across focused feature branches:
+The CMake/CTest native build and CI foundation is implemented; all codec, backend, and frontend modules below remain **planned** and will be introduced incrementally across focused feature branches:
 
-1. **Core & Huffman Lab (P0):** CMake/CTest build and native CI, byte histogram, deterministic min-heap, Huffman tree and code lengths, canonical codes, bit I/O, `HUF1` container format, encoder/decoder, CRC32 and CLI, deterministic trace, FastAPI foundation and native adapter, and React/D3.js interactive visualization.
+1. **Core & Huffman Lab (P0):** CMake/CTest build and native CI (**implemented**), followed by byte histogram, deterministic min-heap, Huffman tree and code lengths, canonical codes, bit I/O, `HUF1` container format, encoder/decoder, CRC32 and CLI, deterministic trace, FastAPI foundation and native adapter, and React/D3.js interactive visualization.
 2. **Additional Algorithms & Benchmarks (P1):** RLE codec and visualization, `RHF1` hybrid codec, educational LZ77 and sliding-window visualization, reproducible benchmark runner, and dashboard with CSV/JSON export.
 3. **Real-World Formats & Hardening (P2):** ZIP/DEFLATE block inspection, PNG filter and IDAT analysis, JPEG baseline stage demonstrations and quality comparisons, reference modern codec comparisons (DEFLATE/zlib, Brotli, Zstandard, LZMA), end-to-end integration/security hardening, and academic documentation.
 
