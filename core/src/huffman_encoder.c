@@ -6,6 +6,7 @@
 #include "compression_lab/huf1.h"
 #include "compression_lab/huffman_lengths.h"
 #include "compression_lab/huffman_tree.h"
+#include "huffman_encoder_internal.h"
 
 typedef struct encoder_plan {
     clab_huf1_metadata_t metadata;
@@ -26,16 +27,9 @@ static clab_status_t plan(const uint8_t *input, size_t length, uint64_t max_inpu
         clab_huffman_lengths(&tree, p->metadata.lengths) != CLAB_STATUS_OK ||
         clab_canonical_codes(p->metadata.lengths, p->codes) != CLAB_STATUS_OK)
         return CLAB_STATUS_INTERNAL_ERROR;
-    uint64_t bits = 0;
-    for (size_t i = 0; i < 256; ++i) {
-        uint64_t f = hist.frequencies[i], l = p->metadata.lengths[i];
-        if (l && f > UINT64_MAX / l)
-            return CLAB_STATUS_RESOURCE_LIMIT;
-        uint64_t add = f * l;
-        if (bits > UINT64_MAX - add)
-            return CLAB_STATUS_RESOURCE_LIMIT;
-        bits += add;
-    }
+    uint64_t bits;
+    if (clab_encoder_payload_bits(hist.frequencies, p->metadata.lengths, &bits) != CLAB_STATUS_OK)
+        return CLAB_STATUS_RESOURCE_LIMIT;
     p->metadata.original_size = (uint64_t)length;
     p->metadata.payload_bits = bits;
     if (clab_crc32_init(&crc) != CLAB_STATUS_OK ||

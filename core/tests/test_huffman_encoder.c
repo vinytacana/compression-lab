@@ -1,3 +1,4 @@
+#include "../src/huffman_encoder_internal.h"
 #include "compression_lab/huf1.h"
 #include "compression_lab/huffman_encoder.h"
 #include <stdio.h>
@@ -52,5 +53,22 @@ int main(void) {
     CHECK(clab_huffman_encode(NULL, 0, 0, 28, NULL, 0, out, 28, &written) == CLAB_STATUS_OK &&
           written == 28);
     CHECK(clab_huf1_parse(out, written, 0, &view) == CLAB_STATUS_OK);
+    uint64_t frequencies[256] = {0}, computed = 17;
+    uint8_t lengths[256] = {0};
+    frequencies[0] = UINT64_MAX;
+    lengths[0] = 2;
+    CHECK(clab_encoder_payload_bits(frequencies, lengths, &computed) ==
+              CLAB_STATUS_RESOURCE_LIMIT &&
+          computed == 17);
+    frequencies[0] = UINT64_MAX;
+    lengths[0] = 1;
+    frequencies[1] = 1;
+    lengths[1] = 1;
+    CHECK(clab_encoder_payload_bits(frequencies, lengths, &computed) ==
+              CLAB_STATUS_RESOURCE_LIMIT &&
+          computed == 17);
+    frequencies[1] = 0;
+    CHECK(clab_encoder_payload_bits(frequencies, lengths, &computed) == CLAB_STATUS_OK &&
+          computed == UINT64_MAX);
     return 0;
 }
