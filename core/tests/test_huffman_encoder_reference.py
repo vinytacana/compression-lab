@@ -1,4 +1,7 @@
 """Independent deterministic Huffman and HUF1 reference for the native encoder."""
+if not __debug__:
+    raise SystemExit('Reference tests require Python assertions enabled')
+
 import heapq
 import random
 import struct
