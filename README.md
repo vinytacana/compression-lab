@@ -1,93 +1,127 @@
 # Compression Lab
 
-> From the greedy paradigm to modern compression: an interactive educational laboratory for Huffman coding, classic compression techniques, and real-world file formats.
+> Do paradigma guloso à compressão moderna: um laboratório educacional interativo para estudar a codificação de Huffman, técnicas clássicas de compressão e formatos de arquivos reais.
 
-## Current Status
+[![CI nativa C17](https://github.com/vinytacana/compression-lab/actions/workflows/native-ci.yml/badge.svg?branch=main)](https://github.com/vinytacana/compression-lab/actions/workflows/native-ci.yml)
+[![Release](https://img.shields.io/github/v/release/vinytacana/compression-lab)](https://github.com/vinytacana/compression-lab/releases/latest)
+[![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue.svg)](LICENSE)
 
-**Stage:** The native C17 Huffman codec, file CLI, and educational terminal laboratory are implemented.
+## Estado atual
 
-The C17 library/CLI build system, CTest smoke suite, and GitHub Actions workflow are in place. The core includes bounded bitstream operations, an in-memory HUF1 container API, and in-memory Huffman encoding and decoding. RHF1 parsing, HTTP endpoints, the web UI, and measured benchmarks remain planned.
+**Versão estável:** [v1.0.0](https://github.com/vinytacana/compression-lab/releases/tag/v1.0.0). O codec Huffman nativo em C17, a interface de linha de comando para arquivos e o laboratório educacional de terminal estão implementados.
 
-| Area | Status | Notes |
+O sistema de compilação da biblioteca e da CLI, a suíte de testes CTest e o fluxo de integração contínua com GitHub Actions estão disponíveis. O núcleo inclui operações de fluxo de bits com limites explícitos, uma API para o contêiner HUF1 em memória e a codificação e decodificação Huffman em memória. O formato RHF1, a API HTTP, a interface web e os benchmarks avançados permanecem como propostas futuras.
+
+| Área | Estado | Descrição |
 |---|---|---|
-| Repository foundation (`README.md`, `CONTRIBUTING.md`, `.editorconfig`, `.gitignore`, PR template) | **Implemented** | Conventions, contribution workflow, and artifact exclusions |
-| Native C17 build, CLI, CTest suite, and CI | **Implemented** | Core version/status API, `--help`/`--version` CLI, GCC/Clang/sanitizer builds |
-| Native Huffman foundations | **Implemented** | [Byte histogram](core/include/compression_lab/histogram.h), [deterministic min-heap](core/include/compression_lab/min_heap.h), [tree construction](core/include/compression_lab/huffman_tree.h), [code lengths](core/include/compression_lab/huffman_lengths.h), and [canonical codes](core/include/compression_lab/canonical_codes.h) |
-| Bitstream and HUF1 container | **Implemented** | MSB-first bit I/O and [structural container validation](docs/format-huf1.md) before decoding |
-| Huffman encoder, decoder and CRC-32 | **Implemented** | In-memory HUF1 codec with caller-owned workspaces |
-| Educational trace and terminal laboratory | **Implemented** | Bounded native events, demonstrations, and menu |
-| RHF1 | **Planned** | Not yet implemented |
-| Python / FastAPI backend service | **Planned** | Not yet implemented |
-| React / TypeScript / D3.js educational UI | **Planned** | Not yet implemented |
-| Benchmarks and real-world format inspection | **Planned** | Not yet implemented |
+| Estrutura do repositório (`README.md`, `CONTRIBUTING.md`, `.editorconfig`, `.gitignore`, modelo de PR) | **Implementada** | Convenções, fluxo de contribuição e exclusão de artefatos |
+| Compilação nativa C17, CLI, CTest e CI | **Implementada** | API de versão e status, comandos `--help` e `--version`, GCC, Clang e sanitizadores |
+| Fundamentos de Huffman | **Implementados** | [Histograma de bytes](core/include/compression_lab/histogram.h), [min-heap determinístico](core/include/compression_lab/min_heap.h), [construção da árvore](core/include/compression_lab/huffman_tree.h), [comprimentos dos códigos](core/include/compression_lab/huffman_lengths.h) e [códigos canônicos](core/include/compression_lab/canonical_codes.h) |
+| Fluxo de bits e contêiner HUF1 | **Implementados** | Leitura e escrita MSB-first e [validação estrutural do contêiner](docs/format-huf1.md) antes da decodificação |
+| Codificador, decodificador e CRC-32 | **Implementados** | Codec HUF1 em memória, com áreas de trabalho fornecidas pelo chamador |
+| Rastreamento educacional e laboratório de terminal | **Implementados** | Eventos nativos com limites, demonstrações e menu |
+| RHF1 | **Futuro** | Não implementado |
+| Backend Python/FastAPI | **Futuro** | Não implementado |
+| Interface educacional React/TypeScript/D3.js | **Futuro** | Não implementada |
+| Benchmarks e inspeção de formatos reais | **Futuro** | Não implementados |
 
-## Terminal MVP
+## MVP de terminal
 
-The immediate goal is a terminal-based educational compression laboratory. The native Huffman codec is implemented. The file commands (`compress`, `decompress`, `inspect`, and `verify`) are implemented. Bounded execution traces, ASCII visualizations, noninteractive demonstrations, a no-color option, and an interactive menu are available.
+A primeira versão estável oferece um laboratório educacional de compressão inteiramente pelo terminal. O codec Huffman nativo e os comandos `compress`, `decompress`, `inspect` e `verify` permitem trabalhar com arquivos reais. O laboratório inclui rastreamento limitado de eventos de execução, visualizações ASCII, demonstrações não interativas, a opção `--no-color` e um menu interativo.
 
-The web interface and backend, Docker deployment, additional algorithms, file format inspection, and advanced benchmarking remain future work.
+### Início rápido
 
-## Educational Purpose
+Em um ambiente Linux com os pré-requisitos de compilação instalados:
 
-**Compression Lab** is an academic and portfolio project built to study, implement, and evaluate lossless compression algorithms transparently. Rather than trying to outperform mature industrial libraries, the project makes internal data structures, greedy decisions, bit-level encoding, and container overhead directly inspectable while keeping theoretical models clearly separated from measured file outputs.
+```bash
+git clone --branch v1.0.0 https://github.com/vinytacana/compression-lab.git
+cd compression-lab
+cmake -S core -B build/release -DCMAKE_BUILD_TYPE=Release
+cmake --build build/release
+./build/release/compression-lab menu
+```
 
-The project connects three complementary layers:
+Para acompanhar a execução do algoritmo passo a passo:
 
-1. **Theory:** greedy choice proofs, optimal substructure, prefix-free binary codes, min-heap priority queues, and Shannon entropy.
-2. **Systems implementation:** a byte-oriented native C17 core with explicit bit packing, framing headers, integrity checksums, and round-trip verification.
-3. **Real-world formats and comparisons:** inspecting how entropy coding and dictionary or run-length stages behave inside formats such as DEFLATE/ZIP, PNG, and JPEG, alongside reference codecs.
+```bash
+./build/release/compression-lab demo "ABRACADABRA" --step
+```
 
-Repository-facing code, technical documentation, commit messages, and pull requests are written in English; the educational terminal interface and teaching explanations use Brazilian Portuguese.
+A interface web, o backend, a implantação com Docker, os algoritmos adicionais, a inspeção de formatos de arquivos e os benchmarks avançados ficam fora do escopo da v1.0.0.
 
-## Huffman Coding and the Greedy Paradigm
+## Propósito educacional
 
-Created by David A. Huffman in 1952, Huffman coding is a classical example of a **greedy algorithm** that produces an optimal solution for symbol-by-symbol prefix-free coding under known positive frequencies $f_i$:
+O **Compression Lab** é um projeto acadêmico e de portfólio voltado ao estudo, à implementação e à avaliação transparente de algoritmos de compressão sem perdas. Em vez de tentar superar bibliotecas industriais consolidadas, o projeto permite observar diretamente as estruturas de dados, as decisões gulosas, a codificação em nível de bits e o custo dos metadados do contêiner, mantendo os modelos teóricos separados dos resultados reais dos arquivos.
+
+O projeto conecta três dimensões complementares:
+
+1. **Teoria:** propriedade da escolha gulosa, subestrutura ótima, códigos binários livres de prefixo, filas de prioridade com min-heap e entropia de Shannon.
+2. **Implementação de sistemas:** núcleo nativo em C17 orientado a bytes, com empacotamento explícito de bits, cabeçalhos, somas de verificação de integridade e validação da restauração dos dados.
+3. **Formatos reais e comparações:** como objetivo futuro, estudar a combinação da codificação entrópica com técnicas de dicionário ou de repetição em formatos como DEFLATE/ZIP, PNG e JPEG, além de comparações com codecs de referência.
+
+O código-fonte, a documentação técnica interna, as mensagens de commit e os pull requests utilizam inglês. Este README e a interface educacional utilizam português brasileiro.
+
+## Codificação de Huffman e o paradigma guloso
+
+Criada por David A. Huffman em 1952, a codificação de Huffman é um exemplo clássico de **algoritmo guloso** que produz uma solução ótima para a codificação símbolo a símbolo com códigos livres de prefixo, dadas frequências positivas conhecidas $f_i$:
 
 $$\min \sum_i f_i \, d_i$$
 
-where $d_i$ is the depth (code length in bits) of symbol $i$ in the binary coding tree.
+onde $d_i$ é a profundidade (comprimento do código em bits) do símbolo $i$ na árvore binária de codificação. Para um único símbolo, o codec adota a convenção especial de um código de um bit (`0`), embora a profundidade estrutural seja zero.
 
-- **Greedy choice and optimal substructure:** at each step, selecting and merging the two nodes with the smallest weights via a min-heap preserves the existence of an optimal prefix-free tree. Repeating this local choice yields a globally optimal weighted path length for the zero-order symbol model.
-- **Prefix-free decoding:** because every symbol sits at a leaf, no codeword is a prefix of another, allowing sequential bit-by-bit decoding without delimiters.
-- **Shannon entropy vs. actual files:** for symbol probabilities $p_i = f_i / N$, zero-order entropy is $H(X) = -\sum_i p_i \log_2(p_i)$ and average code length is $L = \sum_i p_i d_i$. For two or more positive-probability symbols, $H \le L < H + 1$ holds for the raw codewords; complete compressed files also account for header metadata, symbol length tables, and byte-alignment padding.
-- **Construction tree vs. canonical codes:** exact canonical code bit patterns can differ from those read directly off the greedy construction tree while preserving identical optimal code lengths and enabling compact header serialization.
+- **Escolha gulosa e subestrutura ótima:** a cada etapa, selecionar e unir os dois nós de menor peso por meio de um min-heap preserva a existência de uma árvore ótima livre de prefixo. A repetição dessa escolha local produz um comprimento ponderado de caminhos globalmente ótimo para o modelo de símbolos de ordem zero.
+- **Decodificação livre de prefixo:** como cada símbolo ocupa uma folha, nenhum código é prefixo de outro, permitindo a decodificação sequencial, bit a bit, sem delimitadores.
+- **Entropia de Shannon versus arquivos reais:** dadas as probabilidades $p_i = f_i / N$, a entropia de ordem zero é $H(X) = -\sum_i p_i \log_2(p_i)$ e o comprimento médio dos códigos é $L = \sum_i p_i d_i$. Para dois ou mais símbolos com probabilidade positiva, vale $H \le L < H + 1$ para os códigos brutos. Arquivos comprimidos completos também incluem cabeçalhos, tabelas de comprimentos e bits de preenchimento para alinhamento em bytes.
+- **Árvore de construção versus códigos canônicos:** os padrões de bits dos códigos canônicos podem diferir dos caminhos obtidos diretamente na árvore gulosa, preservando os mesmos comprimentos ótimos e permitindo uma representação compacta no cabeçalho.
 
-## Planned Architecture
+## Arquitetura
 
-The following extended architecture is deferred. The current terminal MVP runs the native library directly:
+O MVP atual executa a biblioteca nativa diretamente pela CLI:
 
 ```text
-React / TypeScript / Vite + D3.js UI (planned)
-  └── HTTP API (JSON traces & binary streams)
-        └── Python / FastAPI backend (planned)
-              └── Explicit subprocess calls (no shell pipeline, bounded resources)
-                    └── Native C17 core & CLI + reference codec adapters (planned)
+Interface de terminal (CLI e menu educacional)
+  └── Núcleo nativo C17
+        ├── Histograma, min-heap e árvore de Huffman
+        ├── Comprimentos e códigos canônicos
+        ├── Codificador e decodificador
+        ├── Fluxo de bits, HUF1 e CRC-32
+        └── Eventos reais de execução para visualização
 ```
 
-### Proposed C17 Compression Core
+A arquitetura estendida abaixo permanece como uma proposta futura, não como parte da versão publicada:
 
-- Standalone C17 library and CLI built with CMake (targeting GCC and Clang, CTest, and sanitizer builds).
-- Raw byte alphabet (`0..255`) with checked `uint64_t` frequency accounting and deterministic min-heap tie-breaking.
-- Separation between greedy tree construction and canonical code assignment (safely supporting code lengths up to 255 bits).
-- Explicit MSB-first bitstream reader/writer, custom binary framing (`HUF1`) with CRC32 integrity verification, and strict validation on decode.
-- Deterministic execution events support educational playback. RLE, hybrid `RHF1`, and educational LZ77 modules remain planned.
+```text
+Interface React / TypeScript / Vite + D3.js (futura)
+  └── API HTTP (eventos JSON e fluxos binários)
+        └── Backend Python / FastAPI (futuro)
+              └── Subprocessos explícitos (sem pipelines de shell, recursos limitados)
+                    └── Núcleo e CLI C17 + adaptadores de codecs de referência
+```
 
-### Planned FastAPI Integration
+### Núcleo de compressão C17
 
-- Python / FastAPI orchestration layer exposing health, trace, compression, decompression, inspection, and benchmark endpoints.
-- Untrusted-input validation, bounded upload/output sizes, execution timeouts, isolated temporary files, and structured error mapping around the native CLI and reference inspection tools.
+- Biblioteca e CLI independentes, compiladas com CMake, com suporte a GCC e Clang, CTest e sanitizadores.
+- Alfabeto de bytes (`0..255`), frequências `uint64_t` com verificação de estouro e desempate determinístico no min-heap.
+- Separação entre a construção gulosa da árvore e a atribuição de códigos canônicos, com suporte a comprimentos de até 255 bits.
+- Leitor e escritor explícitos de bits em ordem MSB-first, formato binário próprio `HUF1`, verificação de integridade CRC-32 e validação rigorosa na decodificação.
+- Eventos determinísticos de execução utilizados na reprodução educacional. RLE, RHF1 híbrido e LZ77 educacional permanecem como propostas futuras.
 
-### Planned React and D3.js Visualization
+### Integração futura com FastAPI
 
-- Desktop-friendly web application built with React, TypeScript, Vite, and D3.js/SVG (educational UI in Brazilian Portuguese).
-- Interactive Huffman tree and min-heap playback (step forward/back, play/pause, speed, and keyboard controls), synchronized pseudocode highlighting, encoding/decoding path tracing, canonical code table, and separated entropy vs. container size metrics.
-- Later modules for RLE runs, LZ77 sliding-window matching, reproducible benchmark charts/exports, and educational inspection of ZIP/DEFLATE, PNG, and JPEG stages.
+- Camada de orquestração Python/FastAPI com endpoints de estado, rastreamento, compressão, descompressão, inspeção e benchmarks.
+- Validação de entradas não confiáveis, limites de upload e saída, tempos máximos de execução, arquivos temporários isolados e tratamento estruturado de erros ao utilizar a CLI nativa e ferramentas de referência.
 
-## Building and Testing the Native Core
+### Visualização futura com React e D3.js
 
-**Prerequisites:** CMake (`>= 3.22`), a C17 compiler (`GCC` or `Clang`), a build tool such as GNU Make or Ninja, and Python 3 for the CTest reference tests. Python is a test-only dependency. Out-of-source builds are required; configuring inside `core/` is rejected.
+- Aplicação web voltada a computadores, com React, TypeScript, Vite e D3.js/SVG e interface educacional em português brasileiro.
+- Reprodução interativa da árvore de Huffman e do min-heap, navegação entre etapas, reprodução e pausa, controle de velocidade e teclado, destaque de pseudocódigo, caminhos de codificação e decodificação, tabela canônica e métricas separadas de entropia e tamanho do contêiner.
+- Módulos posteriores para sequências RLE, janela deslizante LZ77, gráficos e exportações de benchmarks reproduzíveis e inspeção educacional das etapas de ZIP/DEFLATE, PNG e JPEG.
 
-### Debug and Release Builds
+## Compilação e testes do núcleo nativo
+
+**Pré-requisitos:** ambiente Linux/POSIX com libc que disponibilize a extensão `fopencookie`, CMake (`>= 3.22`), compilador C17 (`GCC` ou `Clang`), uma ferramenta de compilação como GNU Make ou Ninja e Python 3 para os testes de referência do CTest. Python é uma dependência dos testes, não do executável. A compilação deve ocorrer fora do diretório de código-fonte; a configuração diretamente dentro de `core/` é rejeitada.
+
+### Compilação Debug e Release
 
 ```bash
 cmake -S core -B build/debug -DCMAKE_BUILD_TYPE=Debug
@@ -95,7 +129,7 @@ cmake --build build/debug
 ctest --test-dir build/debug --output-on-failure
 ```
 
-To build in `Release` mode:
+Para compilar em modo `Release`:
 
 ```bash
 cmake -S core -B build/release -DCMAKE_BUILD_TYPE=Release
@@ -103,7 +137,7 @@ cmake --build build/release
 ctest --test-dir build/release --output-on-failure
 ```
 
-To select a specific compiler (`gcc` or `clang`), pass `CC` during configure:
+Para selecionar um compilador específico (`gcc` ou `clang`), utilize `CC` durante a configuração:
 
 ```bash
 CC=clang cmake -S core -B build/clang-debug -DCMAKE_BUILD_TYPE=Debug
@@ -111,9 +145,9 @@ cmake --build build/clang-debug
 ctest --test-dir build/clang-debug --output-on-failure
 ```
 
-### Optional Sanitizers (ASan and UBSan)
+### Sanitizadores opcionais (ASan e UBSan)
 
-Enable AddressSanitizer and UndefinedBehaviorSanitizer with `-DCOMPRESSION_LAB_ENABLE_SANITIZERS=ON` (requires the compiler's sanitizer runtime libraries on the host):
+Ative AddressSanitizer e UndefinedBehaviorSanitizer com `-DCOMPRESSION_LAB_ENABLE_SANITIZERS=ON`. As bibliotecas de execução dos sanitizadores do compilador devem estar instaladas no ambiente:
 
 ```bash
 CC=clang cmake -S core -B build/clang-asan \
@@ -124,9 +158,9 @@ ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
   ctest --test-dir build/clang-asan --output-on-failure
 ```
 
-### File CLI
+### Interface de linha de comando para arquivos
 
-The file CLI supports Linux/POSIX regular files and does not use shell pipelines internally. Paths may contain spaces. `--no-color` is optional before the command. Output is plain text.
+A CLI aceita arquivos regulares em Linux/POSIX e não utiliza pipelines de shell internamente. Os caminhos podem conter espaços. A opção `--no-color` pode ser usada antes do comando. A saída é em texto simples.
 
 ```bash
 ./build/debug/compression-lab compress "entrada.txt" "saida.huf"
@@ -137,34 +171,43 @@ cmp "entrada.txt" "restaurado.txt"
 ./build/debug/compression-lab compress --help
 ```
 
-Compression reads at most 10 MiB. HUF1 input is limited to 10 MiB plus 540 bytes, including externally produced containers. Restored data is limited to 64 MiB. Compression uses an input snapshot, payload workspace and container buffer, bounded by approximately 3 times the input plus 540 bytes. Decompression and verification use a container snapshot plus separate workspace and output buffers, up to approximately 138 MiB at the individual limits, plus overhead. Allocation failures return a resource-limit error.
+A compressão lê até 10 MiB. A entrada HUF1 é limitada a 10 MiB mais 540 bytes, inclusive para contêineres produzidos externamente. A restauração é limitada a 64 MiB. A compressão usa uma cópia da entrada, uma área de trabalho para o payload e um buffer do contêiner, limitados aproximadamente a três vezes o tamanho da entrada mais 540 bytes. A descompressão e a verificação usam uma cópia do contêiner e buffers separados para a área de trabalho e a saída, totalizando até aproximadamente 138 MiB nos limites individuais, além de custos adicionais. Falhas de alocação retornam um erro de limite de recursos.
 
-Existing output paths, including symlinks and aliases, are never overwritten. Use stable, trusted input and destination directories and do not modify input files while they are read. Concurrent hostile ancestor-directory replacement is outside the publication guarantee. A private temporary directory is created in the output directory. Output files are created with permissions no broader than 0600. The completed temporary file is flushed and closed, then published with an atomic no-replace hard link. Handled failures attempt cleanup. This guarantees atomic visibility when the filesystem supports hard links, but does not guarantee crash durability. An error during cleanup after publication can leave a complete destination or temporary directory. If terminal output fails after publication, the complete destination remains in place and the command exits with code 5. Abrupt termination can leave temporary files. `inspect` checks container structure and displays declared CRC and canonical codes. It reports the fixed header and symbol table separately, and total metadata as their sum. `verify` decodes and verifies the CRC without creating an output file. CRC detects accidental corruption and is not authentication.
+Os caminhos de saída existentes, inclusive links simbólicos e aliases, não são sobrescritos nas condições de uso suportadas. Utilize diretórios de entrada e destino estáveis e confiáveis, sem modificar os arquivos de entrada durante a leitura. A substituição hostil e concorrente de diretórios ancestrais está fora da garantia de publicação. Um diretório temporário privado é criado no diretório de destino. Os arquivos de saída são criados com permissões não mais amplas que `0600`. O arquivo temporário concluído é descarregado e fechado antes de ser publicado por um hard link atômico que não substitui destinos existentes. Em falhas tratadas, o programa tenta remover os arquivos temporários.
 
-Exit codes are 0 for success, 2 for usage, 3 for malformed input or integrity failure, 4 for a resource limit, and 5 for I/O or internal errors. Compression can increase file size. Empty input has no defined compression ratio.
+Essa abordagem garante visibilidade atômica quando o sistema de arquivos suporta hard links, mas não garante durabilidade em caso de falha abrupta. Uma falha de limpeza após a publicação pode deixar um destino completo ou um diretório temporário. Se a saída do terminal falhar após a publicação, o destino completo permanece e o comando retorna o código 5. Encerramentos abruptos podem deixar arquivos temporários.
 
-Continuous integration in [.github/workflows/native-ci.yml](.github/workflows/native-ci.yml) builds and tests GCC and Clang across `Debug`, `Release`, and sanitizer configurations.
+O comando `inspect` verifica a estrutura do contêiner e exibe o CRC declarado e os códigos canônicos. Ele informa o cabeçalho fixo, a tabela de símbolos e o total de metadados separadamente. O comando `verify` decodifica e verifica o CRC sem criar um arquivo de saída. O CRC detecta corrupção acidental, mas não autentica dados.
 
-## Roadmap Overview
+| Código de saída | Significado |
+|---|---|
+| `0` | Sucesso |
+| `2` | Uso incorreto do comando |
+| `3` | Entrada malformada ou falha de integridade |
+| `4` | Limite de recursos |
+| `5` | Erro de entrada/saída ou erro interno |
 
-The native build, CI, histogram, min-heap, Huffman tree, code lengths, canonical codes, bitstream, HUF1 container, CRC-32, and Huffman encoder and decoder are implemented. Remaining codec, backend, and frontend work will be introduced incrementally:
+A compressão pode aumentar o tamanho do arquivo. Para uma entrada vazia, a taxa de compressão não é definida.
 
-1. **Core & Huffman Lab (P0):** CMake/CTest build, native CI, byte histogram, deterministic min-heap, Huffman tree, code lengths, and canonical codes, bit I/O, `HUF1` container format, CRC32, encoder and decoder (**implemented**), with file CLI, deterministic trace and terminal playback (**implemented**). FastAPI, native adapter, and React/D3.js remain deferred.
-2. **Additional Algorithms & Benchmarks (P1):** RLE codec and visualization, `RHF1` hybrid codec, educational LZ77 and sliding-window visualization, reproducible benchmark runner, and dashboard with CSV/JSON export.
-3. **Real-World Formats & Hardening (P2):** ZIP/DEFLATE block inspection, PNG filter and IDAT analysis, JPEG baseline stage demonstrations and quality comparisons, reference modern codec comparisons (DEFLATE/zlib, Brotli, Zstandard, LZMA), end-to-end integration/security hardening, and academic documentation.
+A integração contínua em [.github/workflows/native-ci.yml](.github/workflows/native-ci.yml) compila e testa GCC e Clang nas configurações `Debug`, `Release` e com sanitizadores.
 
-## Contributing
+## Visão geral do roadmap
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for branching, Conventional Commits, pull request, verification, and authorship attribution guidelines.
+O sistema de compilação nativa, a CI, o histograma, o min-heap, a árvore de Huffman, os comprimentos dos códigos, os códigos canônicos, o fluxo de bits, o contêiner HUF1, o CRC-32 e a codificação e decodificação Huffman estão implementados. O escopo estendido está registrado como possibilidade de evolução, sem compromisso de implementação na v1.0.0:
 
-## Educational terminal laboratory
+1. **Núcleo e laboratório de Huffman (P0):** compilação CMake/CTest, CI nativa, fundamentos de Huffman, operações de bits, HUF1, CRC-32, codec, CLI de arquivos, rastreamento determinístico e reprodução pelo terminal (**implementados**). FastAPI, adaptadores e visualização React/D3.js permanecem adiados.
+2. **Algoritmos adicionais e benchmarks (P1):** codec RLE e visualização, codec híbrido RHF1, LZ77 educacional com visualização da janela deslizante, execução de benchmarks reproduzíveis e painel com exportação CSV/JSON.
+3. **Formatos reais e robustez (P2):** inspeção de blocos ZIP/DEFLATE, filtros PNG e IDAT, demonstrações das etapas do JPEG baseline e comparações de qualidade, comparação de codecs modernos (DEFLATE/zlib, Brotli, Zstandard, LZMA), integração ponta a ponta, robustez e documentação acadêmica.
 
-The Linux/POSIX CLI includes Brazilian Portuguese lessons using the actual codec
-execution. Quote the input to preserve spaces. Input is interpreted as bytes,
-so a UTF-8 character can occupy more than one byte. The educational limit is
-64 bytes and does not change the file-command limits.
+## Contribuições
 
-```sh
+Consulte [CONTRIBUTING.md](CONTRIBUTING.md) para as convenções de branches, Conventional Commits, pull requests, verificações e atribuição de autoria.
+
+## Laboratório educacional de terminal
+
+A CLI Linux/POSIX inclui demonstrações em português brasileiro que utilizam a execução real do codec. Coloque a entrada entre aspas para preservar espaços. A entrada é interpretada como bytes; um caractere UTF-8 pode ocupar mais de um byte. O limite educacional é de 64 bytes e não altera os limites dos comandos de arquivo.
+
+```bash
 ./build/release/compression-lab demo "ABRACADABRA"
 ./build/release/compression-lab demo "ABRACADABRA" --step
 ./build/release/compression-lab demo "ABRACADABRA" --tree
@@ -172,22 +215,54 @@ so a UTF-8 character can occupy more than one byte. The educational limit is
 ./build/release/compression-lab --no-color menu
 ```
 
-Run `cmake -S core -B build/release -DCMAKE_BUILD_TYPE=Release` and `cmake --build build/release` first. To install for the current user, run `install -Dm755 build/release/compression-lab "$HOME/.local/bin/compression-lab"`. The terminal renderer uses Linux/POSIX and the libc `fopencookie` extension. In step mode, press Enter to advance or `q` to cancel. Redirected step input closes the presentation after 100 ms without input. Each demonstration limits output to 1,024 lines. The menu offers file
-operations and examples, including empty, singleton and binary inputs. Control
-bytes are escaped. Plain output works without terminal colors.
+Execute primeiro `cmake -S core -B build/release -DCMAKE_BUILD_TYPE=Release` e `cmake --build build/release`. Para instalar para o usuário atual:
 
-The greedy construction combines the two lowest weights at each merge, with
-deterministic tie-breaking. The construction tree establishes code lengths.
-Canonical codes and their decoding tree can assign different bit paths while
-preserving those lengths. The payload's useful bit count excludes padding and
-metadata. For example, the actual ABRACADABRA payload has 23 useful bits, but
-the complete HUF1 file occupies 41 bytes because of its header and symbol table.
-CRC32 detects accidental corruption and does not authenticate data. This is an
-educational implementation, with no claim of industrial compression performance.
-Web interfaces and additional compression algorithms remain future work.
+```bash
+install -Dm755 build/release/compression-lab "$HOME/.local/bin/compression-lab"
+```
 
-## License
+O renderizador utiliza Linux/POSIX e a extensão `fopencookie` da libc. No modo passo a passo, pressione Enter para avançar ou `q` para cancelar. Com entrada redirecionada, a apresentação é encerrada após 100 ms sem entrada disponível. Cada demonstração possui um orçamento de 200 eventos e limita a saída a 1.024 linhas. O menu oferece operações de arquivos e exemplos, incluindo entrada vazia, símbolo único e dados binários. Bytes de controle são escapados. A saída funciona em texto simples, sem cores ANSI.
 
-This project is licensed under the [MIT License](LICENSE).
+A construção gulosa combina os dois menores pesos a cada fusão, com desempate determinístico. A árvore de construção estabelece os comprimentos dos códigos. Os códigos canônicos e sua árvore de decodificação podem atribuir caminhos de bits diferentes, mantendo os comprimentos.
 
-Developed by [vinytacana](https://github.com/vinytacana) and [leo01m](https://github.com/leo01m).
+### Exemplo: ABRACADABRA
+
+```text
+#8 (11)
+|-- 0: A (5)
+`-- 1: #7 (6)
+    |-- 0: R (2)
+    `-- 1: #6 (4)
+        |-- 0: B (2)
+        `-- 1: #5 (2)
+            |-- 0: C (1)
+            `-- 1: D (1)
+```
+
+Representação ilustrativa da árvore de construção. A demonstração do executável também apresenta a árvore de decodificação canônica, os códigos, os intervalos de bits e a restauração.
+
+| Métrica | Resultado |
+|---|---:|
+| Entrada original | 11 bytes (88 bits) |
+| Payload útil | 23 bits |
+| Payload empacotado | 3 bytes (`69 CF 68`) |
+| Preenchimento (padding) | 1 bit |
+| Cabeçalho fixo | 28 bytes |
+| Tabela de símbolos | 10 bytes |
+| Metadados totais | 38 bytes |
+| Contêiner HUF1 completo | 41 bytes |
+| CRC-32 | `9AE96B5F` |
+| Redução dos bits úteis | 73,86% |
+| Aumento do tamanho do contêiner | 272,73% |
+
+O número de bits úteis do payload exclui preenchimento e metadados. Embora Huffman represente os 88 bits originais em apenas 23 bits úteis, o arquivo HUF1 completo ocupa 41 bytes por causa do cabeçalho e da tabela de símbolos. Essa diferença demonstra por que reduzir os bits da mensagem não implica necessariamente reduzir o tamanho total do arquivo.
+
+O CRC-32 detecta corrupção acidental e não autentica dados. Trata-se de uma implementação educacional, sem alegações de desempenho industrial. A interface web e os algoritmos adicionais permanecem como propostas futuras.
+
+## Licença e autoria
+
+Este projeto é distribuído sob a [licença MIT](LICENSE).
+
+Desenvolvido por [vinytacana](https://github.com/vinytacana) e [leo01m](https://github.com/leo01m).
+
+Consulte também o [histórico de mudanças](CHANGELOG.md), a [especificação do formato HUF1](docs/format-huf1.md) e as [notas da versão 1.0.0](docs/release-notes-v1.0.0.md).
