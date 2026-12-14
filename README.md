@@ -4,14 +4,14 @@
 
 ## Current Status
 
-**Stage:** Native C17 build infrastructure, CLI scaffold, CI, and foundational Huffman modules are implemented.
+**Stage:** The native C17 Huffman codec and file CLI are implemented.
 
 The C17 library/CLI build system, CTest smoke suite, and GitHub Actions workflow are in place. The core includes bounded bitstream operations, an in-memory HUF1 container API, and in-memory Huffman encoding and decoding. RHF1 parsing, HTTP endpoints, the web UI, and measured benchmarks remain planned.
 
 | Area | Status | Notes |
 |---|---|---|
 | Repository foundation (`README.md`, `CONTRIBUTING.md`, `.editorconfig`, `.gitignore`, PR template) | **Implemented** | Conventions, contribution workflow, and artifact exclusions |
-| Native C17 build, CLI scaffold, CTest smoke suite, and CI | **Implemented** | Core version/status API, `--help`/`--version` CLI, GCC/Clang/sanitizer builds |
+| Native C17 build, CLI, CTest suite, and CI | **Implemented** | Core version/status API, `--help`/`--version` CLI, GCC/Clang/sanitizer builds |
 | Native Huffman foundations | **Implemented** | [Byte histogram](core/include/compression_lab/histogram.h), [deterministic min-heap](core/include/compression_lab/min_heap.h), [tree construction](core/include/compression_lab/huffman_tree.h), [code lengths](core/include/compression_lab/huffman_lengths.h), and [canonical codes](core/include/compression_lab/canonical_codes.h) |
 | Bitstream and HUF1 container | **Implemented** | MSB-first bit I/O and [structural container validation](docs/format-huf1.md) before decoding |
 | Huffman encoder, decoder and CRC-32 | **Implemented** | In-memory HUF1 codec with caller-owned workspaces |
@@ -123,14 +123,24 @@ ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
   ctest --test-dir build/clang-asan --output-on-failure
 ```
 
-### Current CLI Smoke Usage
+### File CLI
 
-At this stage, the native executable only supports `--help` (`-h`) and `--version` (`-V`), exiting with status `0` on valid usage and `2` on missing or unknown arguments:
+The file CLI supports Linux/POSIX regular files and does not use shell pipelines internally. Paths may contain spaces. `--no-color` is optional before the command. Output is plain text.
 
 ```bash
-./build/debug/compression-lab --version
-./build/debug/compression-lab --help
+./build/debug/compression-lab compress "entrada.txt" "saida.huf"
+./build/debug/compression-lab inspect "saida.huf"
+./build/debug/compression-lab verify "saida.huf"
+./build/debug/compression-lab decompress "saida.huf" "restaurado.txt"
+cmp "entrada.txt" "restaurado.txt"
+./build/debug/compression-lab compress --help
 ```
+
+Compression reads at most 10 MiB. HUF1 input is limited to 10 MiB plus 540 bytes, including externally produced containers. Restored data is limited to 64 MiB. Compression uses an input snapshot, payload workspace and container buffer, bounded by approximately 3 times the input plus 540 bytes. Decompression and verification use a container snapshot plus separate workspace and output buffers, up to approximately 138 MiB at the individual limits, plus overhead. Allocation failures return a resource-limit error.
+
+Existing output paths, including symlinks and aliases, are never overwritten. A private temporary directory is created in the output directory. Output files are created with permissions no broader than 0600. The completed temporary file is flushed and closed, then published with an atomic no-replace hard link. Handled failures attempt cleanup. This guarantees atomic visibility when the filesystem supports hard links, but does not guarantee crash durability. An error during cleanup after publication can leave a complete destination or temporary directory. Abrupt termination can leave temporary files. `inspect` checks container structure and displays declared CRC and canonical codes. `verify` decodes and verifies the CRC without creating an output file. CRC detects accidental corruption and is not authentication.
+
+Exit codes are 0 for success, 2 for usage, 3 for malformed input or integrity failure, 4 for a resource limit, and 5 for I/O or internal errors. Compression can increase file size. Empty input has no defined compression ratio.
 
 Continuous integration in [.github/workflows/native-ci.yml](.github/workflows/native-ci.yml) builds and tests GCC and Clang across `Debug`, `Release`, and sanitizer configurations.
 
