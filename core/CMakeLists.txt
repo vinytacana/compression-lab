@@ -117,6 +117,8 @@ target_link_libraries(compression_lab_core
 
 add_executable(compression-lab
     src/cli.c
+    src/demo.c
+    src/menu.c
     src/main.c
 )
 
@@ -307,4 +309,8 @@ if(BUILD_TESTING)
   target_link_libraries(test_trace_invariants PRIVATE compression_lab::core compression_lab_build_options)
   set_target_properties(test_trace_invariants PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
   add_test(NAME trace_invariants COMMAND test_trace_invariants)
+endif()
+
+if(BUILD_TESTING)
+    add_test(NAME cli_demo COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_cli_demo.py $<TARGET_FILE:compression-lab>)
 endif()
