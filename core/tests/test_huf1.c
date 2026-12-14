@@ -1,3 +1,5 @@
+#include "compression_lab/bitstream.h"
+#include "compression_lab/canonical_codes.h"
 #include "compression_lab/huf1.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -122,6 +124,20 @@ int main(void) {
   bad.payload_bits = 4;
   CHECK(clab_huf1_measure(&bad, UINT64_MAX, &layout) ==
         CLAB_STATUS_MALFORMED_INPUT);
+  /* Construct the reference payload using the canonical and bitstream APIs. */
+  clab_canonical_code_t codes[256];
+  clab_bit_writer_t writer;
+  uint8_t packed[3];
+  size_t bits = 0, bytes = 0;
+  CHECK(clab_huf1_parse(golden, sizeof golden, 11, &v) == CLAB_STATUS_OK);
+  CHECK(clab_canonical_codes(v.metadata.lengths, codes) == CLAB_STATUS_OK);
+  CHECK(clab_bit_writer_init(&writer, packed, sizeof packed) == CLAB_STATUS_OK);
+  const uint8_t text[] = {65, 66, 82, 65, 67, 65, 68, 65, 66, 82, 65};
+  for (size_t i = 0; i < sizeof text; ++i)
+    CHECK(clab_bit_writer_sequence(&writer, codes[text[i]].bytes,
+                                   codes[text[i]].length) == CLAB_STATUS_OK);
+  CHECK(clab_bit_writer_finish(&writer, &bits, &bytes) == CLAB_STATUS_OK);
+  CHECK(bits == 23 && bytes == 3 && memcmp(packed, golden + 38, 3) == 0);
   memset(&bad, 0, sizeof bad);
   bad.original_size = 4;
   bad.lengths[0] = 1;
