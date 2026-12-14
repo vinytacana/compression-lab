@@ -82,6 +82,7 @@ endif()
 
 add_library(compression_lab_core STATIC
     src/status.c
+    src/histogram.c
     src/version.c
 )
 add_library(compression_lab::core ALIAS compression_lab_core)
@@ -125,6 +126,11 @@ target_link_libraries(compression-lab
 include(CTest)
 
 if(BUILD_TESTING)
+    add_executable(test_histogram tests/test_histogram.c)
+    target_link_libraries(test_histogram PRIVATE compression_lab::core compression_lab_build_options)
+    set_target_properties(test_histogram PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    add_test(NAME histogram COMMAND test_histogram)
+
     add_executable(test_core_smoke
         tests/test_core_smoke.c
     )
