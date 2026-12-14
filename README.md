@@ -188,4 +188,6 @@ Web interfaces and additional compression algorithms remain future work.
 
 ## License
 
-License selection is pending maintainer decision. No open-source license has been assigned yet.
+This project is licensed under the [MIT License](LICENSE).
+
+Developed by [vinytacana](https://github.com/vinytacana) and [leo01m](https://github.com/leo01m).

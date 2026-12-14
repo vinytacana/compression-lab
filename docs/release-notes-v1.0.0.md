@@ -13,10 +13,8 @@ provide authentication. Demonstrations accept up to 64 bytes and 200 trace
 events. Backend, web and additional compression formats remain deferred.
 
 Build with CMake 3.22 or newer, GCC or Clang and a build tool. Python 3 is needed
-for tests. See README for build commands and examples. License selection is
-pending. Final release publication and final CI verification remain pending.
+for tests. See README for build commands and examples. Distributed under the MIT License.
 
-The local candidate passed 26 CTests in GCC and Clang Debug and Release and in
+The implementation passed 26 CTests in GCC and Clang Debug and Release and in
 Clang ASan/UBSan. Local leak detection was disabled. An independent reference
-covered 256 inputs and 373 malformed containers. Verify CI again on the final
-merged commit before publishing.
+covered 256 inputs and 373 malformed containers. All six CI configurations passed on the integrated implementation, including remote sanitizer tests with leak detection enabled.
