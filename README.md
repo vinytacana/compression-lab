@@ -156,11 +156,7 @@ The native build, CI, histogram, min-heap, Huffman tree, code lengths, canonical
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for branching, Conventional Commits, pull request, verification, and authorship attribution guidelines.
 
-## License
-
-License selection is pending maintainer decision. No open-source license has been assigned yet.
-
-### Educational terminal laboratory
+## Educational terminal laboratory
 
 The Linux/POSIX CLI includes Brazilian Portuguese lessons using the actual codec
 execution. Quote the input to preserve spaces. Input is interpreted as bytes,
@@ -188,3 +184,7 @@ the complete HUF1 file occupies 41 bytes because of its header and symbol table.
 CRC32 detects accidental corruption and does not authenticate data. This is an
 educational implementation, with no claim of industrial compression performance.
 Web interfaces and additional compression algorithms remain future work.
+
+## License
+
+License selection is pending maintainer decision. No open-source license has been assigned yet.
