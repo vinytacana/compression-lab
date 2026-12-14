@@ -2,6 +2,8 @@
 import os
 import pathlib
 import random
+import resource
+import signal
 import subprocess
 import struct
 import sys
@@ -69,6 +71,17 @@ class FileCliTests(unittest.TestCase):
         self.cli('--no-color',code=2)
         self.cli('unknown',code=2)
         self.cli('compress','--help')
+        self.assertEqual(list(self.root.glob('.compression-lab.*')),[])
+    def test_write_failure_cleans_up(self):
+        src=self.root/'source'; src.write_bytes(b'ABRACADABRA')
+        dst=self.root/'limited.huf'
+        def limit_file():
+            resource.setrlimit(resource.RLIMIT_FSIZE, (10,10))
+            signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+        proc=subprocess.run([EXE,'compress',str(src),str(dst)],stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE,preexec_fn=limit_file)
+        self.assertEqual(proc.returncode,5,(proc.stdout,proc.stderr))
+        self.assertFalse(dst.exists())
         self.assertEqual(list(self.root.glob('.compression-lab.*')),[])
     def test_concurrent_publication(self):
         src=self.root/'source'; src.write_bytes(b'ABRACADABRA'*1000)
