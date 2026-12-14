@@ -88,6 +88,7 @@ add_library(compression_lab_core STATIC
     src/huffman_lengths.c
     src/canonical_codes.c
     src/bitstream.c
+    src/huf1.c
     src/version.c
 )
 add_library(compression_lab::core ALIAS compression_lab_core)
@@ -131,12 +132,19 @@ target_link_libraries(compression-lab
 include(CTest)
 
 if(BUILD_TESTING)
+    add_executable(test_huf1 tests/test_huf1.c)
+    target_link_libraries(test_huf1 PRIVATE compression_lab::core compression_lab_build_options)
+    add_test(NAME huf1 COMMAND test_huf1)
     add_executable(test_bitstream tests/test_bitstream.c)
     target_link_libraries(test_bitstream PRIVATE compression_lab::core compression_lab_build_options)
     set_target_properties(test_bitstream PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
     add_test(NAME bitstream COMMAND test_bitstream)
 
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_executable(huf1_reference_driver tests/huf1_reference_driver.c)
+    target_link_libraries(huf1_reference_driver PRIVATE compression_lab::core compression_lab_build_options)
+    add_test(NAME huf1_reference COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_huf1_reference.py $<TARGET_FILE:huf1_reference_driver>)
     add_executable(canonical_reference_driver tests/canonical_reference_driver.c)
     target_link_libraries(canonical_reference_driver PRIVATE compression_lab::core compression_lab_build_options)
     set_target_properties(canonical_reference_driver PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
