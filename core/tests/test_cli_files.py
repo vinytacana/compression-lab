@@ -37,7 +37,12 @@ class FileCliTests(unittest.TestCase):
             self.cli('decompress',packed,result)
             self.assertEqual(result.read_bytes(),data)
             self.assertEqual(original.read_bytes(),data)
+            if i==0:
+                self.assertIn(b'Fixed header bytes: 28\nSymbol table bytes: 0\nTotal metadata bytes: 28\nPayload bytes: 0\n', inspected)
+            if i==2:
+                self.assertIn(b'Fixed header bytes: 28\nSymbol table bytes: 512\nTotal metadata bytes: 540\nPayload bytes: 256\n', inspected)
             if i==1:
+                self.assertIn(b'Fixed header bytes: 28\nSymbol table bytes: 10\nTotal metadata bytes: 38\nPayload bytes: 3\n', inspected)
                 self.assertEqual(packed.read_bytes().hex(),'4855463100000b00000000000000170000000000000005005f6be99a4101420343044404520269cf68')
     def test_existing_symlink_and_aliases(self):
         src=self.root/'source'; src.write_bytes(b'abc')
@@ -71,6 +76,42 @@ class FileCliTests(unittest.TestCase):
         self.cli('--no-color',code=2)
         self.cli('unknown',code=2)
         self.cli('compress','--help')
+        self.assertEqual(list(self.root.glob('.compression-lab.*')),[])
+    @unittest.skipUnless(os.path.exists('/dev/full'), 'requires /dev/full')
+    def test_output_stream_failures(self):
+        src=self.root/'source'; src.write_bytes(b'ABRACADABRA')
+        packed=self.root/'packed'; restored=self.root/'restored'
+        with open('/dev/full','wb') as full:
+            def failed_stdout(*args, expected=5):
+                proc=subprocess.run([EXE,*map(str,args)],stdout=full,stderr=subprocess.PIPE)
+                self.assertEqual(proc.returncode,expected,(args,proc.stderr))
+            failed_stdout('--help')
+            failed_stdout('compress',src,packed)
+            self.assertTrue(packed.exists())
+            self.cli('verify',packed)
+            failed_stdout('inspect',packed)
+            failed_stdout('verify',packed)
+            failed_stdout('decompress',packed,restored)
+            self.assertEqual(restored.read_bytes(),src.read_bytes())
+            failed_stdout('unknown',expected=2)
+        with open('/dev/full','wb') as full:
+            result=subprocess.run([EXE,'unknown'],stdout=subprocess.PIPE,stderr=full)
+            self.assertEqual(result.returncode,2)
+            bad=self.root/'bad'; bad.write_bytes(b'bad')
+            result=subprocess.run([EXE,'verify',str(bad)],stdout=subprocess.PIPE,stderr=full)
+            self.assertEqual(result.returncode,3)
+            huge=self.root/'huge'
+            with huge.open('wb') as f: f.truncate(10*1024*1024+1)
+            result=subprocess.run([EXE,'compress',str(huge),str(self.root/'unused')],
+                                  stdout=subprocess.PIPE,stderr=full)
+            self.assertEqual(result.returncode,4)
+        read_end, write_end = os.pipe()
+        os.close(read_end)
+        try:
+            result=subprocess.run([EXE,'--help'],stdout=write_end,stderr=subprocess.PIPE)
+            self.assertEqual(result.returncode,5)
+        finally:
+            os.close(write_end)
         self.assertEqual(list(self.root.glob('.compression-lab.*')),[])
     def test_write_failure_cleans_up(self):
         src=self.root/'source'; src.write_bytes(b'ABRACADABRA')
