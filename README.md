@@ -13,7 +13,7 @@ The C17 library/CLI build system, CTest smoke suite, and GitHub Actions workflow
 | Repository foundation (`README.md`, `CONTRIBUTING.md`, `.editorconfig`, `.gitignore`, PR template) | **Implemented** | Conventions, contribution workflow, and artifact exclusions |
 | Native C17 build, CLI scaffold, CTest smoke suite, and CI | **Implemented** | Core version/status API, `--help`/`--version` CLI, GCC/Clang/sanitizer builds |
 | Native Huffman foundations | **Implemented** | [Byte histogram](core/include/compression_lab/histogram.h), [deterministic min-heap](core/include/compression_lab/min_heap.h), [tree construction](core/include/compression_lab/huffman_tree.h), [code lengths](core/include/compression_lab/huffman_lengths.h), and [canonical codes](core/include/compression_lab/canonical_codes.h) |
-| Bitstream and HUF1 container | **Implemented** | MSB-first bit I/O and [structural container validation](docs/format-huf1.md), with structural validation before decoding |
+| Bitstream and HUF1 container | **Implemented** | MSB-first bit I/O and [structural container validation](docs/format-huf1.md) before decoding |
 | Huffman encoder, decoder and CRC-32 | **Implemented** | In-memory HUF1 codec with caller-owned workspaces |
 | RHF1 and trace | **Planned** | Not yet implemented |
 | Python / FastAPI backend service | **Planned** | Not yet implemented |
