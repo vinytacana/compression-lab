@@ -4,11 +4,9 @@
 #include "compression_lab/crc32.h"
 #include "compression_lab/huf1.h"
 #include <string.h>
+#include "trace.h"
 
-typedef struct decode_node {
-    int16_t child[2];
-    int16_t symbol;
-} decode_node_t;
+typedef clab_decode_node_t decode_node_t;
 static void node_init(decode_node_t *node) {
     node->child[0] = -1;
     node->child[1] = -1;
@@ -34,10 +32,10 @@ clab_status_t clab_huffman_decode_measure(const uint8_t *input, size_t input_siz
     *workspace_bytes = n;
     return CLAB_STATUS_OK;
 }
-clab_status_t clab_huffman_decode(const uint8_t *input, size_t input_size, size_t max_input,
+clab_status_t clab_huffman_decode_traced(const uint8_t *input, size_t input_size, size_t max_input,
                                   uint64_t max_output, uint8_t *workspace,
                                   size_t workspace_capacity, uint8_t *output,
-                                  size_t output_capacity, size_t *written) {
+                                  size_t output_capacity, size_t *written, clab_trace_t *trace) {
     if (!input || (!workspace && workspace_capacity) || (!output && output_capacity) || !written)
         return CLAB_STATUS_INVALID_ARGUMENT;
     clab_huf1_view_t view;
@@ -75,12 +73,13 @@ clab_status_t clab_huffman_decode(const uint8_t *input, size_t input_size, size_
             nodes[at].symbol = (int16_t)symbol;
         }
     }
+    if (clab_trace_ready(trace)) { clab_event_t e = {.kind = CLAB_EVENT_TRIE}; e.data.trie.nodes = nodes; e.data.trie.count = count; clab_trace_emit(trace, &e); }
     clab_bit_reader_t reader;
     if (clab_bit_reader_init(&reader, view.payload, view.layout.payload_bytes,
                              (size_t)view.metadata.payload_bits) != CLAB_STATUS_OK)
         return CLAB_STATUS_INTERNAL_ERROR;
     uint8_t seen[256] = {0};
-    size_t produced = 0, at = 0;
+    size_t produced = 0, at = 0, begin = 0;
     for (size_t i = 0; i < (size_t)view.metadata.payload_bits; ++i) {
         unsigned bit;
         if (clab_bit_reader_bit(&reader, &bit) != CLAB_STATUS_OK)
@@ -94,6 +93,8 @@ clab_status_t clab_huffman_decode(const uint8_t *input, size_t input_size, size_
             uint8_t symbol = (uint8_t)nodes[at].symbol;
             workspace[produced++] = symbol;
             seen[symbol] = 1;
+            if (clab_trace_ready(trace)) { clab_event_t e = {.kind = CLAB_EVENT_READ}; e.data.read.index = produced - 1; e.data.read.leaf = at; e.data.read.begin = begin; e.data.read.end = reader.position; clab_trace_emit(trace, &e); }
+            begin = reader.position;
             at = 0;
         }
     }
@@ -108,6 +109,7 @@ clab_status_t clab_huffman_decode(const uint8_t *input, size_t input_size, size_
         clab_crc32_update(&crc, workspace, n) != CLAB_STATUS_OK ||
         clab_crc32_final(&crc, &checksum) != CLAB_STATUS_OK)
         return CLAB_STATUS_INTERNAL_ERROR;
+    if (clab_trace_ready(trace)) { clab_event_t e = {.kind = CLAB_EVENT_CRC}; e.data.crc.declared = view.metadata.crc32; e.data.crc.computed = checksum; clab_trace_emit(trace, &e); }
     if (checksum != view.metadata.crc32)
         return CLAB_STATUS_MALFORMED_INPUT;
     if (n)
@@ -115,3 +117,5 @@ clab_status_t clab_huffman_decode(const uint8_t *input, size_t input_size, size_
     *written = n;
     return CLAB_STATUS_OK;
 }
+
+clab_status_t clab_huffman_decode(const uint8_t *i, size_t n, size_t m, uint64_t l, uint8_t *w, size_t wc, uint8_t *o, size_t oc, size_t *z) { return clab_huffman_decode_traced(i,n,m,l,w,wc,o,oc,z,NULL); }
